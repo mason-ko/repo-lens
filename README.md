@@ -30,6 +30,7 @@
 - [아키텍처](docs/ARCHITECTURE.md)
 - [데이터 모델](docs/DATA_MODEL.md)
 - [개발 계획](docs/DEVELOPMENT_PLAN.md)
+- [개발 실행 문서](docs/DEVELOPMENT.md)
 - [Agent 개발 규칙](AGENTS.md)
 - [구현 작업 프롬프트](prompts/IMPLEMENTATION_WORKFLOW.md)
 
@@ -52,6 +53,23 @@ MVP는 저장소 수집, 정적 분석, 근거 관리, AI 평가, 추천 검토,
 2. `docs/DEVELOPMENT_PLAN.md`의 Phase 0부터 한 단계씩 구현합니다.
 3. 각 Phase의 완료 조건과 테스트를 통과한 뒤 다음 Phase로 이동합니다.
 4. 실제 GitHub 저장소를 연결하기 전에는 Fixture 저장소로 수집·분석 흐름을 검증합니다.
+
+## 개발 퀵스타트
+
+저장소 클론 이후의 전체 부트스트랩·실행·검증 절차는 [개발 실행 문서](docs/DEVELOPMENT.md)를
+참조합니다. 요약(Windows 관측 기준, cwd 표기 포함 — 모든 명령은 명령 계약 및 보고서 인용):
+
+1. 환경 파일 복사: 루트 `.env.example` → `.env`, `frontend/.env.example` → `frontend/.env`
+   (`.env`는 gitignore 대상)
+2. 루트 `workspace/` 빈 디렉터리 생성 (클론에 미포함 — gitignore 대상)
+3. 백엔드 셋업 (cwd `backend/`): `py -3.13 -m venv .venv` → `pip install -e ".[dev]"`
+   (venv 활성화 또는 venv 실행파일 직접 호출) → `alembic upgrade head`
+4. 백엔드 실행 (cwd `backend/`):
+   `.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000` →
+   `http://127.0.0.1:8000/health` 확인 (HTTP 200 + `{"status":"ok"}`)
+5. 프론트엔드 (cwd `frontend/`): `npm ci` → `npm run dev` → `http://localhost:5173/`
+6. 검증: 명령 계약 8건(백엔드 install/lint/format/test, 프론트 install/lint/test/build —
+   전부 exit 0 기대) — `docs/DEVELOPMENT.md` §검증 명령 계약 표
 
 ## 기술 스택 초안
 
@@ -189,12 +207,30 @@ make that safe.
 ├── AGENTS.md
 ├── README.md
 ├── .env.example
+├── .github/
+│   └── workflows/
+│       └── ci.yml
+├── backend/
+│   ├── pyproject.toml
+│   ├── alembic.ini
+│   ├── alembic/
+│   ├── app/
+│   └── tests/
 ├── docs/
 │   ├── PRD.md
 │   ├── ARCHITECTURE.md
 │   ├── DATA_MODEL.md
 │   ├── DEVELOPMENT_PLAN.md
-│   └── PROJECT_CONTEXT.md
+│   ├── PROJECT_CONTEXT.md
+│   └── DEVELOPMENT.md
+├── frontend/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── .env.example
+│   ├── index.html
+│   ├── vite.config.ts
+│   ├── public/
+│   └── src/
 ├── prompts/
 │   └── IMPLEMENTATION_WORKFLOW.md
 ├── scripts/
