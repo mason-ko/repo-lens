@@ -1,0 +1,30 @@
+[project]
+name = "repolens-backend"
+version = "0.1.0"
+description = "RepoLens backend - modular monolith FastAPI application"
+requires-python = ">=3.13"
+# Exact pins per docs/PROJECT_CONTEXT.md section 7.1 lockfile strategy
+# (backend pins exact versions in pyproject.toml) and the Phase E survey
+# version matrix (.orca/state/reports/task_109e9dc86b0f-architect.md, 2026-12-21).
+dependencies = [
+    "fastapi==0.168.3",
+    "uvicorn==0.58.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.1.10",
+    "alembic==1.20.1",
+]
+
+[project.optional-dependencies]
+# Installed here; configuration and commands are P0-6 scope.
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
