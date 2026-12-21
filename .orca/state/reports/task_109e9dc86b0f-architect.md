@@ -155,7 +155,7 @@ DEVELOPMENT_PLAN Phase 0 작업 1~10 매핑:
 ### 4.2 사전 준비 체크리스트 (Phase 0에서 수행할 행동 — 이번 조사에서 실행하지 않음)
 
 - [ ] §5 미결 사항 오너 결정 (P0-2)
-- [ ] Python 인터프리터 선택 후 venv 생성: `py -3.13 -m venv .venv` (3.14 선택 시 설치 선행) — `python`/`py` 불일注意 명시적 인터프리터 지정
+- [ ] Python 인터프리터 선택 후 venv 생성: `py -3.13 -m venv .venv` (3.14 선택 시 설치 선행) — `python`/`py` 불일치 주의: 명시적 인터프리터 지정
 - [ ] backend 의존성 설치 (결정에 따라 pip 또는 uv): fastapi, uvicorn, pydantic, sqlalchemy, alembic, pytest, ruff (+ 설정 관리를 위한 pydantic-settings 후보 — 제안, P0-3에서 확정)
 - [ ] Node 버전 결정 (22.21 유지 / 24 LTS / 26 LTS 업그레이드) → RR major 함께 확정
 - [ ] frontend 스캐폴딩: `npm create vite@latest frontend -- --template react-ts` → tailwindcss, @tailwindcss/vite, react-router, @tanstack/react-query 설치
@@ -170,7 +170,7 @@ DEVELOPMENT_PLAN Phase 0 작업 1~10 매핑:
 - 호스팅 확인: remote = `github.com/mason-ko/repo-lens` → GitHub Actions 기본 합리적. 단 AGENTS.md 기술 중립 원칙(CI provider 비강제)에 따라 P0-2에서 provider 확정.
 - Job 구성 제안: backend (setup-python 버전 고정 + 의존성 캐시, ruff check / format --check, pytest) / frontend (setup-node 버전 고정 + npm 캐시, lint, build, test).
 - Runner: ubuntu-latest 표준. 로컬 개발은 Windows — 플랫폼 차이 유의 (uvloop win32 제외, 경로 구분자). Phase 0 smoke는 플랫폼 무관.
-- Action 버전은 P0-7 실행 시점의 현재 major로 고정 (本报告에 하드코딩하지 않아 stale 방지).
+- Action 버전은 P0-7 실행 시점의 현재 major로 고정 (이 보고서에 하드코딩하지 않아 stale 방지).
 - Secrets 불필요: Phase 0는 GitHub API 호출 없음 — 기본 GITHUB_TOKEN read-only로 충분. Phase 1(PAT)에서 Secret 전략 재검토.
 - 안전 규칙 정합: CI는 1급 코드만 실행 — "분석 대상 저장소 코드 미실행" 원칙은 Phase 0에 미발동.
 - Trigger: `push(main)` + `pull_request` 권장.
