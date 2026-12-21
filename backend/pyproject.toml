@@ -20,6 +20,9 @@ dependencies = [
 dev = [
     "pytest==9.2.0",
     "ruff==0.17.8",
+    # httpx: required by fastapi.testclient.TestClient (P0-6). Exact pin per
+    # the backend lockfile strategy (docs/PROJECT_CONTEXT.md section 7.1).
+    "httpx==0.29.0",
 ]
 
 [build-system]
@@ -28,3 +31,16 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
+
+[tool.ruff]
+# P0-6 minimal config: no explicit `select` - ruff 0.17.8 defaults are kept
+# (empirically observed to cover the F/I/UP/B/E7xx/S/C4/SIM families; see P0-6
+# report). line-length records the tool default explicitly - no repo convention
+# existed, smallest choice per AGENTS.md rule 7. target-version is inferred
+# from requires-python (>=3.13). No extra rules added (task constraint).
+line-length = 88
+
+[tool.pytest.ini_options]
+# P0-6 minimal config: tests live in backend/tests (package with __init__.py);
+# the app package is importable via the editable install (pip install -e ".[dev]").
+testpaths = ["tests"]
