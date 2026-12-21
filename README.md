@@ -1,4 +1,75 @@
-# Orca Development Template — v1.0.1
+# RepoLens (Repository Intelligence)
+
+**Evidence-based AI Repository Analyzer**  
+여러 Git 저장소를 수집·분석하고, 객관적인 근거와 로컬 LLM의 해석을 결합해 유지·개선·Pin·Archive·삭제 검토 대상을 제안하는 로컬 우선(Local-first) 도구입니다.
+
+> 이 프로젝트는 코드 수정 에이전트나 보안 인증 도구가 아닙니다. 저장소를 이해하고 정리하기 위한 분석·의사결정 지원 제품입니다.
+
+## 핵심 기능
+
+- GitHub 저장소 목록 및 메타데이터 수집
+- 선택한 저장소의 로컬 분석
+- 언어, 파일 구조, 의존성, 문서, 테스트, CI, Git 이력 분석
+- 근거(Evidence)에 연결된 AI 평가
+- Pin / Keep / Improve / Archive / Delete 후보 / Needs review 추천
+- 여러 저장소의 기술 스택·목적·구조 비교
+- 사용자의 최종 결정과 변경 이력 관리
+- 로컬 LLM 엔드포인트 연동
+
+## 설계 원칙
+
+1. **Evidence first:** 모든 주요 평가 주장은 검증 가능한 근거를 참조합니다.
+2. **Deterministic + LLM:** 객관적 사실은 분석 코드가 수집하고, LLM은 해석과 설명을 담당합니다.
+3. **Human decision:** AI 추천은 실제 GitHub 변경으로 이어지지 않습니다. 최종 결정은 사용자에게 있습니다.
+4. **Local first:** 저장소 내용은 기본적으로 로컬에서 처리합니다. 외부 LLM 사용은 명시적 설정이 있어야 합니다.
+5. **Uncertainty is valid:** 정보가 부족하면 점수를 억지로 만들지 않고 `NEEDS_REVIEW` 또는 `INSUFFICIENT_DATA`로 표시합니다.
+
+## 문서
+
+- [제품 요구사항(PRD)](docs/PRD.md)
+- [아키텍처](docs/ARCHITECTURE.md)
+- [데이터 모델](docs/DATA_MODEL.md)
+- [개발 계획](docs/DEVELOPMENT_PLAN.md)
+- [Agent 개발 규칙](AGENTS.md)
+- [구현 작업 프롬프트](prompts/IMPLEMENTATION_WORKFLOW.md)
+
+## 초기 개발 범위
+
+MVP는 저장소 수집, 정적 분석, 근거 관리, AI 평가, 추천 검토, 대시보드, 저장소 비교까지입니다.
+
+다음은 MVP 범위에서 제외합니다.
+
+- 코드 자동 수정 및 PR 생성
+- Sandbox / 자율 Agent 실행
+- 저장소 삭제·Archive 등 GitHub 쓰기 작업
+- 보안 취약점 탐지나 보안 안전성 보증
+- 다중 Agent 오케스트레이션
+- 조직 단위 권한·관리 기능
+
+## 권장 시작 순서
+
+1. `docs/PRD.md`, `docs/ARCHITECTURE.md`를 읽고 설계의 모순이나 과도한 범위를 검토합니다.
+2. `docs/DEVELOPMENT_PLAN.md`의 Phase 0부터 한 단계씩 구현합니다.
+3. 각 Phase의 완료 조건과 테스트를 통과한 뒤 다음 Phase로 이동합니다.
+4. 실제 GitHub 저장소를 연결하기 전에는 Fixture 저장소로 수집·분석 흐름을 검증합니다.
+
+## 기술 스택 초안
+
+- Backend: Python, FastAPI, Pydantic, SQLAlchemy
+- Frontend: React, TypeScript, Vite, Tailwind CSS
+- Database: SQLite
+- Git: Git CLI를 안전한 인자 배열 방식으로 호출
+- LLM: OpenAI-compatible API adapter (로컬 추론 서버 우선)
+
+세부 라이브러리와 버전은 Phase 0에서 공식 문서 및 현재 환경을 확인한 뒤 고정합니다.
+
+## 데이터 및 개인정보
+
+비공개 저장소는 로컬 분석을 기본값으로 합니다. LLM에 보낼 컨텍스트는 최소화하고, 외부 엔드포인트 사용 시 사용자에게 전송 범위와 목적을 명확히 표시해야 합니다. GitHub 토큰은 저장소나 로그에 평문으로 남기지 않습니다.
+
+---
+
+## Orca Development Template — v1.0.1
 
 A technology-agnostic GitHub template for running software projects through **Orca
 Orchestration**.
@@ -117,8 +188,15 @@ make that safe.
 .
 ├── AGENTS.md
 ├── README.md
+├── .env.example
 ├── docs/
+│   ├── PRD.md
+│   ├── ARCHITECTURE.md
+│   ├── DATA_MODEL.md
+│   ├── DEVELOPMENT_PLAN.md
 │   └── PROJECT_CONTEXT.md
+├── prompts/
+│   └── IMPLEMENTATION_WORKFLOW.md
 ├── scripts/
 │   ├── bootstrap.ps1
 │   └── bootstrap.sh

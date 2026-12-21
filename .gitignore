@@ -13,3 +13,29 @@
 Thumbs.db
 .idea/
 .vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Secrets
+*.pem
+*.key
+
+# Local database and repository workspace
+*.sqlite
+*.sqlite3
+*.db
+data/
+workspace/
+.local/

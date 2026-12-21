@@ -1,36 +1,54 @@
 # Project Context
 
-> Replace this starter content for each repository created from the template. Keep this document concise and authoritative.
-
 ## 1. Project identity
 
-- **Name:** TODO
-- **One-line description:** TODO
-- **Current phase:** Discovery / Design / Implementation / Maintenance
-- **Primary owner:** TODO
+- **Name:** RepoLens (Repository Intelligence)
+- **One-line description:** A local-first AI tool that analyzes multiple Git repositories and explains their technical characteristics, implementation completeness, maintenance value, and portfolio value with evidence, helping decide what to keep, improve, archive, or delete.
+- **Current phase:** Design — design documents (PRD, Architecture, Data Model, Development Plan) are placed and internally consistent; `docs/DEVELOPMENT_PLAN.md` Phase 0 has not started.
+- **Primary owner:** The product owner (repository user) reviews and approves; implementation is done by a local AI coding agent following `docs/DEVELOPMENT_PLAN.md` and the RepoLens rules in `AGENTS.md`.
 
 ## 2. Goal and users
 
-- **Problem being solved:** TODO
-- **Intended users/operators:** TODO
-- **Expected outcome:** TODO
+- **Problem being solved:** Developers accumulate many experimental, unfinished, duplicate, and real-use repositories over time and struggle to judge which to publish as portfolio, which to keep or archive, what is worth improving, which projects overlap, and what technologies and structures each repository actually uses. RepoLens collects the facts and evidence needed for these judgments and presents AI interpretation in a human-reviewable form.
+- **Intended users/operators:** Developers with multiple repositories on a personal GitHub account; developers organizing personal projects and portfolios; developers managing many repositories who want to map their technology stack and project relationships. Single user, local application.
+- **Expected outcome:** Evidence-backed analysis and recommendations (classification: `PIN_CANDIDATE` / `KEEP` / `IMPROVE` / `ARCHIVE_CANDIDATE` / `DELETE_CANDIDATE` / `NEEDS_REVIEW`) plus user decision history and improvement spec sheets, with the user making all final decisions. See the 10 MVP success criteria in `docs/PRD.md` §5.
 
 ## 3. Scope
 
 ### In scope
-- TODO
+
+MVP core is Phase 0–6 of `docs/DEVELOPMENT_PLAN.md`, followed by product UI (Phase 7), comparison (Phase 8), and stabilization/open-source preparation (Phase 9):
+
+- GitHub repository discovery and metadata collection (PAT-based, pagination, public/private distinction)
+- Managed local workspace: clone/update only user-selected repositories
+- Deterministic static analysis (structure, language share, manifests, docs, tests, CI, Git history) with `PRESENT`/`ABSENT`/`UNKNOWN`/`NOT_APPLICABLE` semantics
+- Evidence ledger linking every major claim to verifiable sources
+- LLM evaluation with strict schema validation and Evidence ID reference validation
+- Recommendation classification, confidence separate from score, user decision history
+- Repository comparison with evidence (tech stack, dependencies, structure, purpose)
+- Dashboard-first product UI (desktop-first; not a chatbot)
+- Improvement task spec sheets generated as Markdown
+
+Note: the dashboard (PRD FR-09; README initial development scope) and the repository-comparison criterion (PRD §5 #8) are delivered in Phase 7–8; in `docs/DEVELOPMENT_PLAN.md`, 'core MVP' refers to Phase 0–6.
 
 ### Out of scope
-- TODO
+
+- Automatic code modification or execution; code-modification agents, Sandbox, autonomous coding
+- Automatic repository deletion or archiving
+- Security certification or guarantees; security audit features
+- Chatbot main UI (natural-language queries at most a later auxiliary feature)
+- General-purpose development agent platform; multi-agent features
+- GitHub write operations in the MVP
+- Model retraining from user decisions in the MVP
 
 ## 4. Constraints
 
-- **Technology decisions:** Undecided / TODO
-- **Runtime/platform:** TODO
-- **Performance/reliability:** TODO
-- **Security/privacy:** TODO
-- **Budget/time constraints:** TODO
-- **Compatibility constraints:** TODO
+- **Technology decisions:** Recommended stack per `docs/ARCHITECTURE.md` §3 — Backend: Python, FastAPI, Pydantic, SQLAlchemy 2.x, Alembic, pytest; Frontend: React, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query; Storage: SQLite plus a dedicated local workspace; GitHub: REST API with PAT; Git: CLI executed via subprocess argument arrays (never `shell=True`); LLM: OpenAI-compatible Chat Completions adapter with a local endpoint as the default example. Exact versions are pinned in Phase 0 via lockfiles.
+- **Runtime/platform:** Local-first, single-user, desktop-first; modular monolith (no microservices, message brokers, or Kubernetes).
+- **Performance/reliability:** Bulk analysis runs as asynchronous background jobs with DB-stored state; per-step persistence avoids full re-runs; analyzer/prompt/schema versions recorded per AnalysisRun for reproducibility.
+- **Security/privacy:** GitHub tokens kept in environment variables or OS secure storage and never logged; private source code is not transmitted to external LLM endpoints unless the user explicitly enables it; repository content is treated as untrusted data; path traversal and symlink escape are defended; repository scripts and binaries are never executed.
+- **Budget/time constraints:** Not specified in the design documents; work proceeds one Phase at a time per `docs/DEVELOPMENT_PLAN.md` (Phase 0–9; Phase 0–6 is the core MVP).
+- **Compatibility constraints:** LLM provider and inference server must be swappable (no dependence on proprietary engine features); future extension (e.g., an improvement agent or Sandbox) must reuse the current analysis engine and Evidence model without rewriting core domain logic.
 
 ## 5. Acceptance expectations
 
@@ -42,10 +60,10 @@ A change is acceptable when:
 
 ## 6. Project-specific references
 
-- Architecture: TODO
-- Requirements: TODO
-- Design references: TODO
-- External systems: TODO
+- Architecture: `docs/ARCHITECTURE.md`
+- Requirements: `docs/PRD.md`
+- Design references: `docs/DATA_MODEL.md`, `docs/DEVELOPMENT_PLAN.md`, `prompts/IMPLEMENTATION_WORKFLOW.md`, RepoLens rules in `AGENTS.md`
+- External systems: GitHub REST API (PAT authentication), OpenAI-compatible LLM endpoint (local by default), Git CLI
 
 ## 7. Decisions
 
@@ -53,4 +71,7 @@ Record durable decisions here or link to a dedicated decision log. Do not use ch
 
 | Date | Decision | Rationale | Owner |
 |---|---|---|---|
-| YYYY-MM-DD | TODO | TODO | TODO |
+| 2026-12-21 | AGENTS.md layer separation: keep all Orca orchestration rules; integrate RepoLens product rules as new sections; state precedence (orchestration format follows `.orca/`, task content follows RepoLens rules) | The repository runs on Orca dispatch while the ZIP design documents assume a single local coding agent + product owner; layer separation preserves both with minimal change (placement plan §3.1) | Coordinator |
+| 2026-12-21 | README.md merge approach: preserve template operating sections, add a RepoLens identity section at top, update the Repository map tree | Wholesale replacement would lose Orca template operating docs (placement plan §3.2; executed by the parallel README worker) | Coordinator |
+| 2026-12-21 | .gitignore merge approach: append-only — preserve all existing rules (especially `.orca/local|cache|tmp/`, `.env`, `!.env.example`); add ZIP patterns as a new commented group after de-duplication | The ZIP .gitignore lacks Orca runtime ignores; replacing would break state isolation (placement plan §3.3; executed by the parallel README/.gitignore worker) | Coordinator |
+| 2026-12-21 | `repository-intelligence-project.zip` handling deferred to the user: commit vs delete after extraction is a user decision; workers do not commit, move, or delete it | User file outside worker scope (placement plan §4) | User (via Coordinator) |
