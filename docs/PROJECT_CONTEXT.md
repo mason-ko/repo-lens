@@ -75,3 +75,19 @@ Record durable decisions here or link to a dedicated decision log. Do not use ch
 | 2026-12-21 | README.md merge approach: preserve template operating sections, add a RepoLens identity section at top, update the Repository map tree | Wholesale replacement would lose Orca template operating docs (placement plan §3.2; executed by the parallel README worker) | Coordinator |
 | 2026-12-21 | .gitignore merge approach: append-only — preserve all existing rules (especially `.orca/local|cache|tmp/`, `.env`, `!.env.example`); add ZIP patterns as a new commented group after de-duplication | The ZIP .gitignore lacks Orca runtime ignores; replacing would break state isolation (placement plan §3.3; executed by the parallel README/.gitignore worker) | Coordinator |
 | 2026-12-21 | `repository-intelligence-project.zip` handling deferred to the user: commit vs delete after extraction is a user decision; workers do not commit, move, or delete it | User file outside worker scope (placement plan §4) | User (via Coordinator) |
+
+### 7.1 Phase 0 stack decisions (2026-12-21)
+
+Durable stack decisions confirmed before Phase 0 implementation starts. Corresponds to `docs/DEVELOPMENT_PLAN.md` Phase 0 tasks 2–3. Full version matrix and compatibility evidence: `.orca/state/reports/task_109e9dc86b0f-architect.md` (surveyed 2026-12-21).
+
+1. **Python 3.13.5** — the venv is created explicitly with `py -3.13 -m venv .venv`; the PATH `python` (3.11.9) is not used.
+2. **Node 26 LTS** — upgrade to 26.15.1 (user-confirmed 2026-12-21; the actual upgrade is executed by separate task P0-B).
+3. **React Router 8.5.5** — its `engines node >=22.22.0` requirement is satisfied by Node 26 (user-confirmed 2026-12-21).
+4. **Package managers** — backend: pip + venv; frontend: npm (bundled with Node).
+5. **Backend lint/format** — ruff 0.17.8.
+6. **Frontend test runner** — vitest.
+7. **Repository structure** — single repository with a two-package `backend/` + `frontend/` layout.
+8. **pytest 9.x ecosystem compatibility check** — deferred to the P0-6 execution point.
+9. **TypeScript version** — deferred to the P0-4 scaffolding point (survey matrix baseline: TypeScript 7.1.2 stable).
+
+**Lockfile strategy** (Coordinator convention): backend pins exact versions in `pyproject.toml`; frontend commits `package-lock.json`.
