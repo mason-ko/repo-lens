@@ -1,0 +1,74 @@
+# Phase 0-7: basic CI (DEVELOPMENT_PLAN Phase 0 task 9).
+# Maps the P0-6 command contract (8 commands, cwd-based) onto two jobs:
+#   backend  (cwd backend/):  pip install -e ".[dev]" | ruff check . | ruff format --check . | pytest
+#   frontend (cwd frontend/): npm ci | npm run lint | npm test | npm run build
+# Contract source: .orca/state/reports/task_1acf9e1a4e25-implementer.md (P0-6 report).
+# Action majors verified at authoring time (2026-12-21, GitHub API):
+#   actions/checkout@v7, actions/setup-python@v7, actions/setup-node@v7.
+# Evidence: .orca/state/reports/task_df20fe55a975-implementer.md (P0-7 report).
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python 3.13 (pip cache)
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: 'Install (command #1: pip install -e ".[dev]")'
+        run: pip install -e ".[dev]"
+
+      - name: 'Lint (command #2: ruff check .)'
+        run: ruff check .
+
+      - name: 'Format check (command #3: ruff format --check .)'
+        run: ruff format --check .
+
+      - name: 'Test (command #4: pytest)'
+        run: pytest
+
+  frontend:
+    name: frontend (lint + test + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node 26 (npm cache)
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 'Install (command #5: npm ci)'
+        run: npm ci
+
+      - name: 'Lint (command #6: npm run lint)'
+        run: npm run lint
+
+      - name: 'Test (command #7: npm test)'
+        run: npm test
+
+      - name: 'Build (command #8: npm run build)'
+        run: npm run build
