@@ -14,8 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- Phase 2 Wave 1: P2-1 Git CLI 인프라 + Workspace 경로 검증(backend) 진행 중 — P2-2 클론 UI settlement 완료(9536870, 76/76 테스트 독립 재실행 검증)
-- Phase 2 Wave 2 예정: P2-3 클론 서비스 + API (P2-1 settlement 후 — 100-id 상한 강제는 P2-3 스펙에 고정), Wave 3 문서, Wave 4 QA 게이트
+- Phase 2 Wave 2: P2-3 클론 서비스 + API (`spec-p2-clone-api.md`) 디스패치 — Wave 1 전부 settlement 완료(P2-1 ebeebdd / P2-2 9536870)
+- Wave 3 예정: P2-4 문서(DEVELOPMENT.md §9 + README), Wave 4: P2-5 QA 게이트 → Phase 2 체크포인트
 
 ## Blockers / decisions
 - 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 Phase 1 실계정 sync 1회 실측 (QA special handling 대기 기록 — Phase 2 차단 아님)
@@ -24,9 +24,10 @@
 - 이월 유지: httpx2(Starlette 외부 제약 — httpx==0.29.0 유지), script.py.mako, 동시 sync 잠금, jsdom/testing-library 의존성 결정
 
 ## Next action
-- P2-1/P2-2 settlement(보고서 검증 → 독립 재실행 → 커밋) → P2-3 클론 서비스+API 스펙 작성·디스패치 → Wave 3 문서 → Wave 4 QA → Phase 2 체크포인트
+- P2-3 settlement(보고서 검증 → 독립 재실행 → 커밋) → Wave 3 문서 스펙·디스패치 → Wave 4 QA 게이트 → Phase 2 체크포인트(push는 체크포인트 시)
 
 ## Recent completed work
+- 2026-12-27: P2-1 settlement (ebeebdd) — git runner+경로 검증 5파일, pytest 143 passed+1 skipped(symlink skip=스펙 허용, CI에서 실행 예정) 독립 재실행, 오염 0건, worker 결정 5건 수락(git prepend/fullmatch/스크러브 순서/check=False 명시/typed 오류 계층)
 - 2026-12-27: P2-2 settlement (9536870) — 클론 UI 11파일(pinned 계약), 테스트 76/76(44 유지+32 신규)·lint·build exit 0 독립 재실행, 오염 0건, worker 기록 설계 3건 수락
 - 2026-12-27: Phase 1 완료 — QA APPROVED(12b6f7b) + push(ab67814..04bab0b, 12커밋) + CI run 52082614708 green(pytest 52·vitest 44·build ✓, 로컬과 일치)
 - 2026-12-27: P1-6 QA settlement — 완료 조건 5건 + 계약 8건 + smoke(401 경로) + 문서 12건 + 안전 4항목, 비차단 관찰 5건 기록

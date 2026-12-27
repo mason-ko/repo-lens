@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P2-1 + P2-2 (Orca runtime 참조 — `.orca/local/run.md`)
-- **Dispatch ID (runtime hint, machine-local):** Wave 1 병렬 2건
-- **Title:** Phase 2 Wave 1 — P2-1 Git CLI 인프라 + Workspace 경로 검증 (backend) 진행 중
-- **Role:** implementer ×1 (P2-2 클론 UI는 settlement 완료 — 9536870)
+- **Task ID (runtime hint, machine-local):** P2-3 (Orca runtime 참조 — `.orca/local/run.md`)
+- **Dispatch ID (runtime hint, machine-local):** Wave 2 단일
+- **Title:** Phase 2-3 클론 서비스 + API (POST /repositories/clone)
+- **Role:** implementer ×1 (backend — P2-1 인프라 소비, P2-2 pinned 계약 미러)
 - **Status:** IN_PROGRESS — Run 바인딩은 `.orca/local/run.md` 참조
-- **Acceptance criteria:** `.orca/tmp/spec-p2-git-infra.md` (runner·경로 검증·스크러빙·실 git 로컬 통합 테스트)
-- **Relevant context:** PROJECT_CONTEXT §7.3 결정 2/3/4/7. Wave 2 P2-3(서비스+API)는 P2-1 settlement 후 스펙 작성
-- **Report:** `.orca/state/reports/` — P2-2 보고서 커밋됨, P2-1 보고서 대기
+- **Acceptance criteria:** `.orca/tmp/spec-p2-clone-api.md` — pinned 계약 + §7.3 결정 3/5/6/7/8 + 오류 분류 whitelist + 실 git 로컬 통합 + 기존 143건 유지
+- **Relevant context:** Wave 1 완료(P2-1 ebeebdd / P2-2 9536870). infrastructure/git 무접촉(소비만), 신규 엔티티 금지(§7.3 결정 1), 100-id 상한 422 강제
+- **Report:** `.orca/state/reports/` — implementer 보고서 1건
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
