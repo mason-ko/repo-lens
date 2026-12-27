@@ -1,12 +1,12 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P5-4 ( upcoming — spec 작성 중)
+- **Task ID (runtime hint, machine-local):** P5-5 ( upcoming — spec 작성 중)
 - **Dispatch ID (runtime hint, machine-local):** TBD
-- **Title:** Phase 5-4: 평가 항목별 실행 + 판단 보류 및 제한 사항 처리
+- **Title:** Phase 5-5: 결과 저장 및 재평가
 - **Role:** implementer
-- **Status:** SPEC_WRITING — P5-3 완료 (930b244), P5-4 스펙 작성 중
-- **Acceptance criteria:** per-criterion execution, deferred judgement handling (score=None), limitations/missing_information processing, 단위 테스트
-- **Relevant context:** P5-1/P5-2/P5-3 완료 (559+4 기준선). DEVELOPMENT_PLAN :136-138 (Phase 5 작업 8-10). P5-2 Context Builder + P5-3 스키마/검증 활용
+- **Status:** SPEC_WRITING — P5-4 완료 (e875439), P5-5 스펙 작성 중
+- **Acceptance criteria:** reevaluate_repository, prompt_version session commit, optionally model_identifier recording, 단위 테스트
+- **Relevant context:** P5-1/P5-2/P5-3/P5-4 완료 (574+4 기준선). DEVELOPMENT_PLAN :138 (Phase 5 작업 10). P5-4 execute_evaluation 활용, 재평가 로직(새 AnalysisRun 생성)
 - **Report:** `.orca/state/reports/` — implementer 보고서 예정
 
 The Coordinator updates this file when a task becomes active and clears it when the task
