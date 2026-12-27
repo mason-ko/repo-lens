@@ -14,7 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- Phase 3 Wave 2: P3-3 탐지기(매니페스트·의존성·문서·테스트·CI) + git 이력(`spec-p3-detectors.md`) 디스패치 — Wave 1 전부 settlement 완료(P3-1 b916bb1 / P3-2 300fcb1)
+- Phase 3 Wave 2.5: P3-3.1 마이크로 픽스(`spec-p3-runner-utf8.md`) — P2-1 runner UTF-8 디코딩(P3-3 검증 중 실발견 버그: cp949 로케일 디코드 → 거짓 빈 커밋 사실; P3-3은 executor 주입 우회, runner 자체 수정은 Coordinator 지시) 디스패치
+- Wave 2 settlement 완료: P3-3 (070a58a) — 탐지기 6+git 이력, 120 tests, 전역 383 passed+4 skipped 독립 재실행 일치, worker 결정 10건 수락(hook 안전장치 미전달 판단 포함)
 - Wave 예정: P3-4 서비스 오케스트레이션+5 fixture 검증 → P3-5 문서 → P3-6 QA 게이트
 
 ## Blockers / decisions
@@ -26,9 +27,11 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- P3-3 settlement(보고서 검증 → 독립 재실행 → 커밋) → P3-4 스펙·디스패치(동기 흐름 create status="RUNNING" 계약 반영) → 문서 → QA → Phase 3 체크포인트
+- P3-3.1 settlement(비아스키 픽스처 전/후 실측 확인) → P3-4 스펙·디스패치(동기 흐름 create status="RUNNING" + FactCandidate 소비 계약 반영) → 문서 → QA → Phase 3 체크포인트
+- P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: P3-3 settlement (070a58a) — 탐지기(facts/manifests/documentation/testing/ci)+git 이력 수집기 13파일, 신규 120 tests·전역 383 passed+4 skipped 독립 재실행 일치, 오염 0건, worker 결정 10건 수락. **P2-1 runner UTF-8 버그 실발견**(cp949 디코드 → 거짓 빈 커밋 사실) — P3-3은 executor 우회(방어 심층으로 유지), runner 수정은 P3-3.1 마이크로 태스크로 디스패치
 - 2026-12-27: P3-2 settlement (300fcb1) — 스캐너 코어 8파일(트리·한도·언어·junction 보강), 전체 pytest 263 passed+4 skipped 독립 재실행 일치, 오염 0건, worker 결정 16건 전부 수락(BINARY_EXTENSIONS/read_failed 확장/junction 테스트/상대 POSIX 출력)
 - 2026-12-27: P3-1 settlement (b916bb1) — Analysis 도메인+마이그레이션 2fa00e246106+영속화 헬퍼 7파일, subset pytest 21 passed + alembic upgrade/downgrade round trip + scoped ruff 독립 검증, 오염 0건, 편차 2건 수락(env.py registration / utc_now_naive import), worker 결정 11건 수락
 - 2026-12-27: Phase 2 완료 — QA APPROVED(2619787) + push(04bab0b..2fcc97d) + CI run 52085870322 green(pytest 194 passed **0 skipped** — symlink 테스트 CI ubuntu 실실행 통과, vitest 76/76, build ✓)
