@@ -14,8 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 4-4 settlement 완료**: GIT_HISTORY locator 조정(issuer가 `locator_json={"commit_sha": "<40-hex>"}` 기록 — P4-3 validator 관례 정합) + 완료 조건 검증(coverage/run 격리/거부/integration flow/locator 검증) 통합 테스트 7건, 전역 489 passed+4 skipped 독립 재실행 일치, worker 결정 9건 전부 수락
-- Phase 4 다음: P4-5(문서) → P4-6(QA gate) → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
+- **Phase 4-5 settlement 완료**: DEVELOPMENT.md §11 "Evidence Engine (Phase 4)" 추가(+228/-0 pure insertion) + 인용 대조표 갱신(22→26행, P4 보고서 4행), H2 개수 11→12, 오염 scan 0건, worker 결정 9건 전부 수락
+- Phase 4 다음: P4-6(QA gate) → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청 예정
 
 ## Blockers / decisions
@@ -27,12 +27,13 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- P4-5 스펙·디스패치(DEVELOPMENT.md §11 "Evidence Engine (Phase 4)" 추가 + 인용 대조표 갱신) → P4-6 QA gate → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
-- Wave 3 ruling 기록: P4-4 결정 1(symlink junction fallback)/결정 2(coverage 독립 재계산)/결정 3(GITHUB_METADATA 직접 증명)/결정 4-9 전부 수락
+- P4-6 스펙·디스패치(QA gate — 전 스택 커맨드 계약 8종 exit 0 + 안전 감사 + Evidence 규율 검증 + Phase 4 완료 조건 :124-127 재확인) → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
+- Wave 4 ruling 기록: P4-5 결정 1(H3 vs bold-lead)/결정 2(H2 수치 문구 부재)/결정 3(행 추가)/결정 5(분량 223줄) 등 9건 전부 수락
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: Phase 4-5 settlement (c8aed06) — DEVELOPMENT.md §11 "Evidence Engine (Phase 4)" 추가(+228/-0 pure insertion, H3 4종 + 인용 대조표 4행 22→26), H2 11→12, 오염 scan 0건, 전 수치 실측(상수 행번호/commit hash/테스트 80건/전역 489+4), worker 결정 9건 전부 수락
 - 2026-12-27: Phase 4-4 settlement (37112c0) — GIT_HISTORY locator 조정(issuer `locator_json={"commit_sha": <40-hex>}` 기록, P4-3 validator 관례 정합) + 완료 조건 검증 통합 테스트 7건(coverage/run 격리/거부/integration flow/locator), 전역 489 passed+4 skipped 독립 재실행 일치, 오염 0건(소스 3파일+보고서 1건 스캔 클린), worker 결정 9건 전부 수락. **Phase 4 완료 조건 4건(:124-127) 모두 통합 검증 완료**
 - 2026-12-27: Phase 4 Wave 2 settlement (cb21592) — P4-2 issuer(712줄, 18 tests: 5 source_type 매핑+coverage grounding+content_hash sha256+excerpt 2KiB+locator 파생+cap 500+FAILED 0건+오케스트레이션 통합) + P4-3 API(lookup+validate, 33 tests: 조회 404/422/limit 검증+validate lifecycle FILE/MANIFEST 해시 비교·GIT_HISTORY cat-file 재검사·GITHUB_METADATA/STATIC_ANALYSIS 상태 유지), 전역 482 passed+4 skipped 독립 재실행 일치, 오염 0건(소스 8파일+보고서 2건 스캔 클린), worker 결정 27건(13+14) 전부 수락. **조정 지점**: GIT_HISTORY sha locator 관례(P4-3는 `locator_json["commit_sha"]` 읽기, P4-2는 observation 텍스트만 — P4-4에서 issuer 조정 필요)
 - 2026-12-27: P3-6 QA settlement (936b139) — **verdict APPROVED, blocking 0**: 전 스택 커맨드 계약 8종 exit 0(409+4/76/76 기대값 정확 일치, skip=1314 관례 -rs 실측), 안전 감사(shell=True 실사용 0·토큰 로깅 0·읽기 전용 git 명령 5종·네트워크 0·GitHub 쓰기 0·시크릿 0), Evidence 규율 위반 0(실패→ABSENT 0·status 매핑·first-wins·40-hex 방어 재검사), 크로스-phase 일관성 0 위반(RUNNING 계약·ScanResult shape·alembic 체인·runner append-only +80/−0), 문서 수치 조작 0·오염 0, 완료 조건 :102-106 전부 충족. Coordinator 독립 spot 재실행 409+4 일치. non-blocking 4건 adjudicated(상단 Active work 참조)
