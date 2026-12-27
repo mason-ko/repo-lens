@@ -7,6 +7,12 @@ run, the collected static-analysis facts and the Evidence rows into the
 infrastructure only: the strict Pydantic output schema (task 6) and the
 Evidence-ID reference validation (task 7) are later Phase 5 tasks.
 
+Phase 6-2 addition: the ``criteria`` section carries the evaluation
+profile vocabulary (``app.domain.evaluation.profile`` — PRD FR-05),
+completing the ARCHITECTURE.md section 6 context input contract ("평가
+기준 및 출력 스키마", :207). Existing sections, caps and ordering are
+unchanged.
+
 Coordinator Option A ruling (2026-12-27): the summaries are built strictly
 from collected facts. Context fields that no Phase 3/4 analyzer collects are
 *omitted* rather than invented (AGENTS.md — never invent a fact; missing
@@ -34,6 +40,7 @@ from typing import Any, Final
 
 from app.application.evaluation.limits import MAX_EVIDENCE_ITEMS, MAX_FACTS_PER_CATEGORY
 from app.domain.analysis.models import AnalysisRun, RepositoryFact
+from app.domain.evaluation.profile import DEFAULT_PROFILE
 from app.domain.evidence.models import Evidence
 from app.domain.repositories.models import Repository
 from app.infrastructure.analyzers.manifests import MANIFEST_DEFINITIONS
@@ -144,6 +151,24 @@ def _analysis_section(analysis_run: AnalysisRun) -> dict[str, Any]:
         "completed_at": _iso(analysis_run.completed_at),
         "analyzer_version": analysis_run.analyzer_version,
     }
+
+
+def _criteria_section() -> list[dict[str, Any]]:
+    """The evaluation criterion vocabulary (P6-2): ``{"id", "label"}`` rows.
+
+    One row per ``DEFAULT_PROFILE`` criterion, in profile order (PRD FR-05
+    1-10). The ARCHITECTURE.md section 6 context contract ("평가 기준 및
+    출력 스키마", :207) requires the context to carry the evaluation
+    criteria list; the fixed system prompt instructs the LLM to use
+    exactly one of these ids per evaluation (rule-2 vocabulary — the
+    server-side check lives in ``validation.py``, P6-2). The vocabulary is
+    a product constant (``app.domain.evaluation.profile``), never
+    repository input, so the section 10 discipline is unchanged.
+    """
+    return [
+        {"id": spec.criterion_id, "label": spec.label}
+        for spec in DEFAULT_PROFILE.criteria
+    ]
 
 
 def _evidence_section(evidence: list[Evidence]) -> list[dict[str, Any]]:
@@ -412,8 +437,10 @@ def build_evaluation_context(
         evidence: the run's ``Evidence`` rows.
 
     Returns:
-        A dictionary with ``repository``, ``analysis``, ``facts_summary``,
-        ``evidence`` and ``limits`` blocks (design contract section 2).
+        A dictionary with ``repository``, ``analysis``, ``criteria``,
+        ``facts_summary``, ``evidence`` and ``limits`` blocks (design
+        contract section 2; ``criteria`` added by P6-2 — the evaluation
+        profile vocabulary the prompt instructs the LLM to choose from).
 
     Raises:
         ValueError: ``evidence`` is empty — an evaluation with no grounding
@@ -425,6 +452,7 @@ def build_evaluation_context(
     return {
         "repository": _repository_section(repository),
         "analysis": _analysis_section(analysis_run),
+        "criteria": _criteria_section(),
         "facts_summary": _facts_summary(index, facts),
         "evidence": _evidence_section(evidence),
         "limits": {

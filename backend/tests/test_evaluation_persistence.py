@@ -111,7 +111,7 @@ def analysis_run(
 def _criterion(**overrides: object) -> EvaluationCriterion:
     """A valid criterion; ``overrides`` replace payload fields (P5-4 convention)."""
     payload: dict[str, object] = {
-        "criterion": "code_quality",
+        "criterion": "technical_depth",
         "score": 70,
         "reasoning": "Grounded in the collected evidence.",
         "evidence_ids": [str(uuid.uuid4())],
@@ -134,7 +134,7 @@ def test_save_evaluation_result_persists_one_row_per_item(
     result = EvaluationResult(
         evaluations=[
             _criterion(
-                criterion="code_quality",
+                criterion="technical_depth",
                 score=80,
                 confidence_label="medium",
                 evidence_ids=[first_evidence_id],
@@ -161,7 +161,7 @@ def test_save_evaluation_result_persists_one_row_per_item(
         assert all(stored)
         first, second = stored
         assert first.analysis_run_id == run_id
-        assert first.criterion == "code_quality"
+        assert first.criterion == "technical_depth"
         assert first.score == 80
         assert first.grade is None  # R4: MVP never produces a grade.
         assert first.reasoning == "Grounded in the collected evidence."
@@ -261,7 +261,7 @@ def test_save_evaluation_result_rejects_unknown_confidence_label(
     # the sanctioned path; model_construct bypasses validation to
     # exercise the app-layer guard (fast-fail, no DB touch).
     item = EvaluationCriterion.model_construct(
-        criterion="code_quality",
+        criterion="technical_depth",
         score=None,
         reasoning="Grounded in the collected evidence.",
         evidence_ids=[str(uuid.uuid4())],

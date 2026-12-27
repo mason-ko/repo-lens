@@ -1,13 +1,14 @@
-"""Evaluation context builder + prompt tests (Phase 5-2).
+"""Evaluation context builder + prompt tests (Phase 5-2, P6-2 update).
 
-Covers the design-contract test list (normal context shape, evidence cap,
-fact-summary structure, per-category fact cap, empty-evidence rejection,
-ISO timestamps, message building, JSON serializability, ``PROMPT_VERSION``,
-limit constants) plus the Option A honesty invariants the Coordinator
-ruling requires: uncollected fields are omitted (never invented), an
-``UNKNOWN`` fact yields ``None`` (never a fabricated negative), an ``ABSENT``
-fact yields its definitive negative, and the evidence section excludes the
-``excerpt`` (no source code in the context — ARCHITECTURE section 10).
+Covers the design-contract test list (normal context shape, the P6-2
+``criteria`` section, evidence cap, fact-summary structure, per-category
+fact cap, empty-evidence rejection, ISO timestamps, message building, JSON
+serializability, ``PROMPT_VERSION``, limit constants) plus the Option A
+honesty invariants the Coordinator ruling requires: uncollected fields are
+omitted (never invented), an ``UNKNOWN`` fact yields ``None`` (never a
+fabricated negative), an ``ABSENT`` fact yields its definitive negative,
+and the evidence section excludes the ``excerpt`` (no source code in the
+context — ARCHITECTURE section 10).
 
 Domain rows are constructed in memory (no database session): the builder is
 a pure function over model attributes, and ``value_json`` is set exactly as
@@ -30,6 +31,7 @@ from app.application.evaluation import (
 )
 from app.application.evaluation.context import _CI_PROVIDER_BY_EXACT_PATH
 from app.domain.analysis.models import AnalysisRun, RepositoryFact
+from app.domain.evaluation.profile import DEFAULT_PROFILE
 from app.domain.evidence.models import Evidence
 from app.domain.repositories.models import Repository
 from app.infrastructure.analyzers.ci import CI_EXACT_PATHS
@@ -216,6 +218,7 @@ def test_context_top_level_shape() -> None:
     assert set(context) == {
         "repository",
         "analysis",
+        "criteria",
         "facts_summary",
         "evidence",
         "limits",
@@ -246,6 +249,27 @@ def test_context_top_level_shape() -> None:
     assert context["evidence"]  # the fixture supplies three rows
     assert context["repository"]["full_name"] == "octocat/hello-world"
     assert context["analysis"]["analyzer_version"] == "1.0.0"
+
+
+# --- P6-2: criteria section (evaluation profile vocabulary) -------------------
+
+
+def test_criteria_section_matches_default_profile() -> None:
+    # The criteria section carries the evaluation profile vocabulary
+    # (PRD FR-05) in DEFAULT_PROFILE order — one {"id", "label"} row per
+    # criterion. The literal spelling is pinned by test_evaluation_profile;
+    # this test verifies the context wiring (order + content mirror the
+    # profile) and the row shape.
+    criteria = make_context()["criteria"]
+    assert isinstance(criteria, list)
+    assert len(criteria) == 10
+    assert all(set(row) == {"id", "label"} for row in criteria)
+    assert [row["id"] for row in criteria] == [
+        spec.criterion_id for spec in DEFAULT_PROFILE.criteria
+    ]
+    assert [row["label"] for row in criteria] == [
+        spec.label for spec in DEFAULT_PROFILE.criteria
+    ]
 
 
 # --- contract test 2: evidence size cap --------------------------------------
@@ -371,7 +395,7 @@ def test_context_is_json_serializable() -> None:
 
 
 def test_prompt_version() -> None:
-    assert PROMPT_VERSION == "eval-v1"
+    assert PROMPT_VERSION == "eval-v2"
 
 
 # --- contract test 10: limit constants ---------------------------------------

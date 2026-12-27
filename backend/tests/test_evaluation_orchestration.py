@@ -174,7 +174,7 @@ def _fake_run_analysis(
 def _payload(**overrides: object) -> str:
     """A valid one-criterion EvaluationResult JSON citing ``EVIDENCE_ID``."""
     criterion: dict[str, object] = {
-        "criterion": "code_quality",
+        "criterion": "technical_depth",
         "score": 80,
         "reasoning": "Grounded in the collected evidence.",
         "evidence_ids": [str(EVIDENCE_ID)],
@@ -251,7 +251,7 @@ def test_reevaluate_repository_persists_evaluation(
         rows = _evaluation_rows(session, returned_id)
         assert len(rows) == 1
         row = rows[0]
-        assert row.criterion == "code_quality"
+        assert row.criterion == "technical_depth"
         assert row.score == 80
         assert row.grade is None
         assert row.confidence_label == "MEDIUM"
@@ -324,7 +324,7 @@ def test_reevaluate_repository_never_modifies_existing_runs(
         assert old_rows[0].score == 50
         # The new run carries its own rows (append-only history).
         assert [row.criterion for row in _evaluation_rows(session, returned_id)] == [
-            "code_quality"
+            "technical_depth"
         ]
 
 

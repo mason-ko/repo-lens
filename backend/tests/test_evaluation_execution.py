@@ -158,7 +158,7 @@ def make_llm_client(
 def evaluation_payload(evidence: list[Evidence], **overrides: object) -> str:
     """A valid one-criterion EvaluationResult JSON string for ``evidence``."""
     criterion: dict[str, object] = {
-        "criterion": "code_quality",
+        "criterion": "technical_depth",
         "score": 80,
         "reasoning": "Grounded in the collected evidence.",
         "evidence_ids": [str(row.id) for row in evidence],
@@ -171,7 +171,7 @@ def evaluation_payload(evidence: list[Evidence], **overrides: object) -> str:
 def _criterion(**overrides: object) -> EvaluationCriterion:
     """A valid criterion; ``overrides`` replace payload fields."""
     payload: dict[str, object] = {
-        "criterion": "code_quality",
+        "criterion": "technical_depth",
         "score": 70,
         "reasoning": "Grounded in the collected evidence.",
         "evidence_ids": [str(uuid.uuid4())],
@@ -196,7 +196,7 @@ def test_execute_evaluation_returns_validated_result(
     assert isinstance(result, EvaluationResult)
     assert len(result.evaluations) == 1
     criterion = result.evaluations[0]
-    assert criterion.criterion == "code_quality"
+    assert criterion.criterion == "technical_depth"
     assert criterion.score == 80
     assert criterion.evidence_ids == [str(row.id) for row in evidence]
     assert criterion.confidence_label == "medium"
@@ -310,7 +310,7 @@ def test_schema_violation_response_wrapped(
     evidence: list[Evidence],
 ) -> None:
     # Valid JSON, but not the EvaluationResult shape (no evaluations list).
-    client = make_llm_client(content=json.dumps({"criterion": "code_quality"}))
+    client = make_llm_client(content=json.dumps({"criterion": "technical_depth"}))
     with pytest.raises(EvaluationExecutionError) as exc_info:
         execute_evaluation(repository, analysis_run, facts, evidence, client)
     assert "Schema parsing failed" in str(exc_info.value)
@@ -327,7 +327,7 @@ def test_unknown_evidence_id_wrapped(
         {
             "evaluations": [
                 {
-                    "criterion": "code_quality",
+                    "criterion": "technical_depth",
                     "score": 80,
                     "reasoning": "Grounded in the collected evidence.",
                     "evidence_ids": [str(uuid.uuid4())],
@@ -350,7 +350,7 @@ def test_has_deferred_judgement_true_when_score_is_none() -> None:
     result = EvaluationResult(
         evaluations=[
             _criterion(
-                criterion="test_coverage",
+                criterion="testing_verification",
                 score=None,
                 reasoning="No coverage data was collected.",
                 confidence_label="low",
@@ -391,7 +391,7 @@ def test_get_missing_information_summary_deduplicates() -> None:
                 missing_information=["test coverage data", "CI run history"],
             ),
             _criterion(
-                criterion="dependencies",
+                criterion="implementation_completeness",
                 confidence_label="low",
                 missing_information=["test coverage data", "dependency lockfiles"],
             ),
@@ -406,4 +406,4 @@ def test_get_missing_information_summary_deduplicates() -> None:
 
 def test_prompt_version_constant() -> None:
     # Contract test 10: the version recorded on AnalysisRun.prompt_version.
-    assert PROMPT_VERSION == "eval-v1"
+    assert PROMPT_VERSION == "eval-v2"

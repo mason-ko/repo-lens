@@ -11,6 +11,15 @@ is a fixed constant. The repository context is passed strictly as *data*
 inside the user message, so instructions found in repository content (which
 is untrusted) can never reach the system prompt or inject system-level
 commands.
+
+Phase 6-2 addition: the system prompt instructs the LLM that each
+evaluation's criterion must be exactly one id from the criteria list in the
+context (``PROMPT_VERSION`` bumped ``eval-v1`` -> ``eval-v2``; ARCHITECTURE
+section 7 — earlier runs keep their v1 records and a re-evaluation runs as
+a new ``AnalysisRun``). The criterion vocabulary is a fixed product
+constant (``app.domain.evaluation.profile`` — PRD FR-05), never repository
+input, so the section 10 discipline above is unchanged: the system prompt
+stays a fixed constant.
 """
 
 import json
@@ -19,8 +28,11 @@ from typing import Final
 from app.infrastructure.llm.models import ChatMessage
 
 # Prompt version recorded on ``AnalysisRun.prompt_version`` (ARCHITECTURE
-# section 7). Bump whenever the templates below change.
-PROMPT_VERSION: Final[str] = "eval-v1"
+# section 7). Bump whenever the templates below change. eval-v2 (P6-2):
+# criterion-vocabulary instruction + the criteria list in the context;
+# v1 records stay on their runs (section 7 — a re-evaluation runs as a
+# new AnalysisRun, earlier results are never overwritten).
+PROMPT_VERSION: Final[str] = "eval-v2"
 
 # Fixed system prompt — never contains user/repository input.
 EVALUATION_SYSTEM_PROMPT: Final[str] = """
@@ -28,9 +40,10 @@ You are a code repository evaluator. Analyze the provided repository context and
 then produce a structured evaluation with criterion, score, reasoning, evidence_ids,
 confidence_label, limitations, and missing_information.
 
-Follow the output schema strictly. Reference only the provided Evidence IDs.
-If evidence is insufficient for a criterion, set confidence_label to "low" and
-populate missing_information.
+The criterion of each evaluation must be exactly one id from the criteria list
+provided in the context. Follow the output schema strictly. Reference only the
+provided Evidence IDs. If evidence is insufficient for a criterion, set
+confidence_label to "low" and populate missing_information.
 """
 
 # User prompt template. ``{context_json}`` is the serialized evaluation
@@ -43,7 +56,7 @@ Evaluate this repository based on the provided context and evidence.
 
 Produce a JSON object with the following structure:
 {{
-  "criterion": "<criterion_name>",
+  "criterion": "<criterion_id>",
   "score": <0-100 or null>,
   "reasoning": "<explanation>",
   "evidence_ids": ["<evidence_id>", ...],

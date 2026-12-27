@@ -1,8 +1,11 @@
-"""Evidence-ID reference validation (Phase 5-3).
+"""Evaluation result validation: criterion vocabulary + Evidence references.
 
-DEVELOPMENT_PLAN Phase 5 task 7. Server-side validation that the Evidence IDs
-an evaluation references actually exist and belong to the same Repository and
-AnalysisRun (ARCHITECTURE.md section 6 — the server validates: whether an
+DEVELOPMENT_PLAN Phase 5 task 7 (Evidence references) + Phase 6 task 6
+(rule-2 criterion vocabulary, P6-2). Server-side validation that an
+evaluation uses an allowed criterion (ARCHITECTURE.md section 6 rule 2 —
+"허용된 평가 항목인지", :220) and that the Evidence IDs it references
+actually exist and belong to the same Repository and AnalysisRun
+(ARCHITECTURE.md section 6 rules 3-4 — the server validates: whether an
 Evidence ID actually exists; whether the Evidence belongs to the same
 Repository and Analysis Run).
 
@@ -24,20 +27,36 @@ the contract sketch's direct ``str``-vs-``UUID`` comparison could never match
 a database-loaded row. The Repository/AnalysisRun comparisons stay direct
 (same-typed model attributes on both sides).
 
-Scope note: this module checks *reference* validity only. Whether an allowed
-criterion vocabulary applies and whether a cited Evidence is relevant to the
-claim (ARCHITECTURE.md section 6 rules 2 and 5) are later Phase 5 tasks
-(P5-4).
+Scope note: this module checks the criterion vocabulary (rule-2 — P6-2:
+every ``criterion`` must be a registered ``PROFILE_CRITERION_IDS`` id from
+the PRD FR-05 evaluation profile, strict exact match after strip — no case
+folding, no label matching, no near-string tolerance) and Evidence
+*reference* validity (rules 3-4). rule-5 — whether a cited Evidence is
+relevant to the claim (ARCHITECTURE.md section 6 :223) — remains out of
+scope here (a P6-3 design decision, per the Phase 6 wave note).
 """
 
 from app.application.evaluation.schemas import EvaluationCriterion, EvaluationResult
 from app.domain.analysis.models import AnalysisRun
+from app.domain.evaluation.profile import PROFILE_CRITERION_IDS
 from app.domain.evidence.models import Evidence
 from app.domain.repositories.models import Repository
 
 
 class EvidenceValidationError(Exception):
     """Evidence ID reference validation failed."""
+
+
+class CriterionValidationError(EvidenceValidationError):
+    """Criterion vocabulary validation failed (rule-2 — P6-2).
+
+    Subclass of :class:`EvidenceValidationError` so the Phase 5 execution
+    wrapper (``execution.py`` — ``except EvidenceValidationError``) keeps
+    catching every validation failure of ``validate_evaluation_result``
+    unchanged (no Phase 5 behaviour change outside the sanctioned scope);
+    callers that need to tell the two categories apart can catch this
+    subclass specifically.
+    """
 
 
 def validate_evidence_references(
@@ -86,6 +105,25 @@ def validate_evidence_references(
             )
 
 
+def _validate_criterion_vocabulary(evaluation: EvaluationCriterion) -> None:
+    """rule-2: the criterion must be a registered evaluation-profile id.
+
+    Strict exact match of the stripped criterion against
+    ``PROFILE_CRITERION_IDS`` (PRD FR-05 vocabulary — the single canonical
+    source, ``app.domain.evaluation.profile``): no case folding, no label
+    matching, no near-string tolerance (validation discipline — an
+    unregistered criterion is rejected outright, never mapped to the
+    closest id). Surrounding whitespace is stripped before matching (the
+    spec's "strip 후" tolerance for LLM noise); the message quotes the
+    value as received.
+    """
+    if evaluation.criterion.strip() not in PROFILE_CRITERION_IDS:
+        raise CriterionValidationError(
+            f"criterion {evaluation.criterion!r} is not a registered "
+            f"evaluation criterion"
+        )
+
+
 def validate_evaluation_result(
     result: EvaluationResult,
     evidence_list: list[Evidence],
@@ -93,6 +131,12 @@ def validate_evaluation_result(
     analysis_run: AnalysisRun,
 ) -> None:
     """Validate every criterion of an :class:`EvaluationResult`.
+
+    Per evaluation item, in the ARCHITECTURE.md section 6 server-validation
+    order: criterion vocabulary first (rule-2 — P6-2), then Evidence
+    references (rules 3-4). One violation anywhere rejects the whole
+    result (the established whole-result rejection convention — a
+    partially valid result is never accepted).
 
     Args:
         result: the full parsed evaluation output.
@@ -102,16 +146,20 @@ def validate_evaluation_result(
         analysis_run: the AnalysisRun currently under evaluation.
 
     Raises:
+        CriterionValidationError: when any criterion is not a registered
+            evaluation-profile id.
         EvidenceValidationError: when any criterion's references fail
             :func:`validate_evidence_references`.
     """
     for evaluation in result.evaluations:
+        _validate_criterion_vocabulary(evaluation)
         validate_evidence_references(
             evaluation, evidence_list, repository, analysis_run
         )
 
 
 __all__ = [
+    "CriterionValidationError",
     "EvidenceValidationError",
     "validate_evaluation_result",
     "validate_evidence_references",

@@ -24,7 +24,7 @@ EVIDENCE_ID = "11111111-1111-4111-8111-111111111111"
 def _criterion_payload(**overrides: object) -> dict:
     """A valid criterion payload; ``overrides`` replaces any field."""
     payload: dict[str, object] = {
-        "criterion": "code_quality",
+        "criterion": "technical_depth",
         "score": 82,
         "reasoning": "The code is well-structured with clear naming.",
         "evidence_ids": [EVIDENCE_ID],
@@ -41,7 +41,7 @@ def test_valid_criterion_parses_all_fields() -> None:
             missing_information=["no CI configuration observed"],
         )
     )
-    assert criterion.criterion == "code_quality"
+    assert criterion.criterion == "technical_depth"
     assert criterion.score == 82
     assert criterion.reasoning == "The code is well-structured with clear naming."
     assert criterion.evidence_ids == [EVIDENCE_ID]
@@ -109,7 +109,7 @@ def test_optional_lists_default_to_empty() -> None:
 def test_evaluation_result_parses_multiple_criteria() -> None:
     result = EvaluationResult(
         evaluations=[
-            _criterion_payload(criterion="code_quality"),
+            _criterion_payload(criterion="technical_depth"),
             _criterion_payload(
                 criterion="documentation", score=None, confidence_label="low"
             ),
@@ -117,7 +117,7 @@ def test_evaluation_result_parses_multiple_criteria() -> None:
     )
     assert len(result.evaluations) == 2
     assert [item.criterion for item in result.evaluations] == [
-        "code_quality",
+        "technical_depth",
         "documentation",
     ]
     assert result.evaluations[1].score is None
