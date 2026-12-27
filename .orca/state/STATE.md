@@ -16,7 +16,7 @@
 ## Active work
 - **P6-1 settlement 완료** (f759805) — Recommendation/UserDecision 도메인 모델 + 마이그레이션 f24cf6cbae63: Coordinator 독립 검증 pytest 601+4 정확 일치, ruff 클린, round trip(upgrade→downgrade -1→upgrade→check) 전 exit 0 재검증, 오염 0건(6파일+대조), 코드 리뷰 관례 준수 확인, worker decision 5건 수락(validator `-> str` 시그니처 — spec 준수, 상위 호환, docstring 기록)
 - **P6-2 settlement 완료** (54c713f) — 평가 프로필(PRD FR-05 평가 영역 :103-112 10개 canonical — spec 인용 :104-114는 1 오프셋, 워커가 실제 행번호로 교정; label 철자 10/10 대조 검증) + 컨텍스트 criteria 섹션(§6 :207 계약 완성) + PROMPT_VERSION eval-v1→v2(§7 bump 규율, v1 기록 보존) + rule-2 strict 검증(CriterionValidationError ⊂ EvidenceValidationError — execution.py 무수정, §6 규칙 순서 미러, strip 후 정확 일치): pytest 611+4 독립 재실행 일치, ruff 클린, 오염 0건(12파일+대조), worker decision 10건 수락, 중간 실패 1건(거부 리터럴이 유효 id와 동일 — pytest 적발·투명 기록)
-- **Phase 6 다음**: P6-3 추천 분류 정책(작업 1,2,3 — DEVELOPMENT_PLAN :160-162) — ARCHITECTURE §5 Recommendation Service("평가 결과와 정책을 바탕으로 추천 생성"·삭제 보수적·근거 부족/상충 시 NEEDS_REVIEW) + §5 Evaluation Orchestrator("불필요한 LLM 호출 회피") 근거 → 결정적 정책 엔진(추가 LLM 호출 없음). Coordinator ruling 상수(임계값/신뢰도 산정식/DELETE unreachable)는 §7.7 체크포인트 기록 + 오너 검토 대상
+- **P6-3 디스패치 완료** (ctx_f9b278852db8, task_5c5ad95e5e81): 추천 분류 정책(작업 1,2,3 — :160-162) — ARCHITECTURE §5 Recommendation Service(:188-192) + "불필요한 LLM 호출 회피"(:185) 근거 결정적 정책 엔진 ruling: tier 80/60/40(PIN/KEEP/IMPROVE/ARCHIVE), NEEDS_REVIEW gate 3종(pending_ratio≥1/3·상충(≥80 2건+≤40 2건)·confidence LOW), confidence 신호 4종 합산(≥+2 HIGH/≤-1 LOW — FR-07 LLM 라벨 단독 금지), DELETE_CANDIDATE unreachable(보수적 ruling — 복수 강한 근거는 FR-08 비교 범위), rule-5 재이연(affinity PRD 근거 부재). ruling 상수는 §7.7 체크포인트 기록 + 오너 검토 대상
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
@@ -30,7 +30,7 @@
 
 ## Next action
 - Phase 5 체크포인트 **완료** — push(f27c83e..9bd16aa) + CI run 52104222085 green 관측·기록(8b0350b)
-- **P6-3 스펙 작성 중** — 추천 분류 정책(작업 1,2,3): 결정적 정책 엔진 ruling 상수 확정 후 spec-p6-3 정책 스펙 작성·디스패치. rule-5 재이연 판단 포함(affinity 매핑 PRD 근거 부재 — AGENTS 규칙 6)
+- **P6-3 워커 대기 중** — worker_done 시 settlement cycle (독립 pytest + ruling 상수 고정 검증(스펙 대조) + 오염 스캔 + decision adjudication) → P6-4 추천 저장/오케스트레이션 스펙 (UNIQUE 0..1 선행 조회, 완료 조건 :169 영속 강제, grounding 없는 run 정직 skip)
 - Phase 6 Wave: P6-1(완료 f759805) → P6-2(완료 54c713f) → P6-3(추천 정책 FR-06/07 — 작업 :160-162) → P6-4(추천 저장/오케스트레이션 — 완료 조건 :169 rationale/근거 필수) → P6-5(결정 서비스 — :171 AI 추천이 사용자 결정 미덮어쓰기) → P6-6(개선 명세서 MD FR-11) → P6-7(문서 §13 + DEVELOPMENT.md §12 eval-v1/free-form 서술 갱신 + schemas.py description 예시 1줄) → P6-8(QA). model_identifier ""는 Phase 7 유지. 잔여 계승: httpx2 재평가, 프로덕션 FK PRAGMA, _utf8_executor 정리, read_failed 가시성, other_extensions 미영속화, script.py.mako, jsdom/testing-library
 - 오너 보고서 체크포인트 전달 항목: (1) 완료 조건 :147/:151 — 로컬 LLM 엔드포인트 필요(GITHUB_TOKEN과 동일 등급 오너 대기) (2) §7.3 DATA_MODEL gap(clone-job/error) + fact_key 수준 조인 정밀도 (3) GITHUB_METADATA category ruling (4) R3 missing_information_json 편차 + R2 rule-2/5 보류 검토 요청
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
