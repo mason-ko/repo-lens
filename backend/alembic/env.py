@@ -4,6 +4,7 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from app.core.config import Settings
+from app.domain.analysis.models import AnalysisRun, RepositoryFact  # noqa: F401
 from app.domain.repositories.models import Repository  # noqa: F401
 from app.infrastructure.database.base import Base
 from app.infrastructure.database.session import resolve_database_url
@@ -28,8 +29,9 @@ config.set_main_option(
 
 # Domain model metadata wired in Phase 1-1 (docs/DATA_MODEL.md): the
 # DeclarativeBase lives in app.infrastructure.database.base, and importing
-# app.domain.repositories.models above registers the Repository table on
-# Base.metadata (the noqa silences F401 for that registration-only import).
+# app.domain.repositories.models and app.domain.analysis.models (Phase 3-1)
+# above registers the Repository, AnalysisRun, and RepositoryFact tables on
+# Base.metadata (the noqa silences F401 for those registration-only imports).
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
