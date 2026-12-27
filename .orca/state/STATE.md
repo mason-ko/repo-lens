@@ -3,9 +3,9 @@
 > Compact recovery snapshot of project-wide facts. Orca runtime records remain
 > authoritative for live Run/Task/Dispatch status. Update after meaningful transitions.
 
-- **Project:** RepoLens — Phase 3 구현 (Static Analysis Engine)
-- **Objective:** Phase 3: 파일 트리 스캔·통계·언어 감지·매니페스트/의존성·문서/테스트/CI 탐지·git 이력·분석 한도, Fixture 저장소 5개+ 검증
-- **Current milestone:** M5 진행 중 — Phase 0-4 완료·검증, Phase 5 LLM Adapter 및 Evaluation 진행 중 (P5-1/P5-2/P5-3/P5-4 완료, P5-5 다음)
+- **Project:** RepoLens — Phase 5 구현 (LLM Adapter 및 Evaluation)
+- **Objective:** Phase 5: OpenAI-compatible Adapter, Context Builder, Prompt Version, Pydantic 스키마 + Evidence ID 검증, 항목별 실행·보류 처리, 결과 저장 및 재평가
+- **Current milestone:** M5 진행 중 — Phase 0-4 완료·검증, Phase 5 구현 작업 완료(P5-1~P5-5 전부 settlement), QA 게이트 + 체크포인트 남음
 - **Overall status:** IN_PROGRESS
 - **Last updated:** 2026-12-27
 
@@ -14,25 +14,26 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 5-4 complete** — 평가 항목별 실행 + 판단 보류 및 제한 사항 처리 (e875439): execute_evaluation(context→messages→LLM→schema→validation), EvaluationExecutionError 래핑, has_deferred_judgement/get_limitations_summary/get_missing_information_summary, PROMPT_VERSION 기록(성공 시만), 15 tests(574+4 full suite, baseline 559+4 preserved)
-- **Phase 5 다음**: P5-5 결과 저장 및 재평가 — DEVELOPMENT_PLAN Phase 5 작업 10(재평가 로직), prompt_version session commit, optionally model_identifier 기록
+- **Phase 5-5 complete** — 결과 저장 및 재평가 (0f39285): Evaluation 도메인 모델(DATA_MODEL :87-101 항목별 1행, R3 missing_information_json/R4 grade 편차 docstring 기록) + save_evaluation_result/list_evaluations + reevaluate_repository(run_analysis+execute_evaluation 조립, append-only 새 AnalysisRun, prompt_version/model_identifier 기록) + 마이그레이션 023842aaa24a(round trip+check 실측), 19 tests(593+4 full suite, baseline 574+4 preserved)
+- **Phase 5 다음**: 완료 경로 — (1) DEVELOPMENT.md §12 "Evaluation (Phase 5)" 문서화 판정(P4-5 §11 선례) (2) QA 게이트(P4-6/P3-6 패턴) (3) 체크포인트: PROJECT_CONTEXT §7.6 Phase 5 결정 기록(R1-R5 + 워커 ruling들) + §1 갱신 + push(미푸시: 2f2b6c7 이후 전량) + 오너 보고서
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
 - 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 (1) Phase 1 실계정 sync (2) Phase 2 실계정 clone+update 멱등 (3) "실제 보유 레포 생태계 확인"에 따른 Phase 3 언어 지원 범위 확정 (§7.4 결정 2 baseline: Python+JS/TS 우선, 타 생태계는 매니페스트 존재 탐지만 → 의존성 UNKNOWN)
 - §7.4 결정 10건 기록(64a9d3b): API 엔드포인트 없음(Phase 7 이월), availability 규율(ABSENT=확실한 부재 / UNKNOWN=수집 실패·한도·미지원 / 실패를 부재로 취급 금지), 한도 상수(1MiB/10,000파일/제외 디렉토리/symlink 미추적), git 이력은 P2-1 runner 읽기 전용, 동기 실행+§8 status 부분집합, category 9종
 - 제품 오너 전달 대기 항목: §7.3 DATA_MODEL gap(clone-job/error 엔티티), Phase 3 언어 범위 재확신 시점
+- Phase 5 체크포인트 이월 판정: (1) `model_identifier` 빈 문자열 경계(llm_model 미설정 시 "" 기록 가능) — P5-5 계약 문자 그대로의 결과, Phase 7 트리거의 설정 검증으로 수렴 ruling (2) PROJECT_CONTEXT §7.6 미기록 — R1(extra="forbid" 보류)/R2(rule-2/5 후속 예약)/R3(missing_information_json)/R4(grade NULL) + P5-1~P5-4 ruling들을 체크포인트에서 일괄 기록 (3) "최소 5개 서로 다른 성격의 레포 평가" 완료 조건 — 로컬 LLM 엔드포인트 필요, 오너 대기(GITHUB_TOKEN과 동일 등급)
 - P3-1 settlement에서 계승할 계약 노트: (1) P3-4는 동기 흐름에서 run을 `status="RUNNING"`으로 생성해야 함(finish는 RUNNING 소스만 허용) (2) commit_sha 형식(40 hex) 검증은 P3-3 git 이력 수집기 책임 (3) 프로덕션 FK PRAGMA 공백(SQLite 기본 off, build_engine 무접촉) — Phase 4 후보 이월, 테스트는 엔진별 PRAGMA ON
 - P3-1 편차 2건 수락: alembic/env.py registration import 1줄(P1-1 선례, alembic check 정합 증명) / utc_now_naive cross-domain import(단일 시계 정의 보존) — worker 결정 11건 전부 수락, commit_sha nullable ruling 반영(결정 11, f4e8a9d)
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- P5-5 스펙 작성·디스패치: 결과 저장 및 재평가(reevaluate_repository, prompt_version session commit, optionally model_identifier 기록) — DEVELOPMENT_PLAN :138(작업 10)
-- Phase 4 체크포인트 완료: QA APPROVED + push + PROJECT_CONTEXT §1 갱신(Phase 4 complete) — 오너 보고서(DATA_MODEL fact_key gap + GITHUB_METADATA ruling)는 STATE 이월 기록으로 충분
+- Phase 5 완료 경로 착수: (1) DEVELOPMENT.md §12 문서화 판정(P4-5 선례 — §11 Evidence Engine 추가됨) (2) QA 게이트 디스패치(전 스택 커맨드 계약 + 안전 감사 + Evidence/평가 규율 + 완료 조건 :143-149 검증) (3) 체크포인트 — PROJECT_CONTEXT §7.6 기록(R1-R5+워커 ruling 일괄) + §1 갱신 + push(2f2b6c7..현재 전량 미푸시) + 오너 보고서(5-repo 완료 조건 로컬 LLM 필요 + DATA_MODEL fact_key gap + GITHUB_METADATA ruling)
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: **Phase 5-5 settlement** (0f39285) — 결과 저장 및 재평가: Evaluation 도메인 모델(DATA_MODEL :87-101 대응, R3/R4 편차 docstring) + save_evaluation_result/list_evaluations(호출당 1 커밋) + reevaluate_repository(run_analysis/execute_evaluation 조립, FAILED·빈 evidence 생략, EvaluationExecutionError 무포장 전파) + 마이그레이션 023842aaa24a(Coordinator 독립 round trip+check 재검증), 19 tests(593+4 full suite 독립 재실행 일치, baseline 574+4 preserved), worker 결정 9건 전부 수락(R3 nullable 해석, (created_at,id)/(category,fact_key) 결정론적 정렬, rollback 후 ReevaluationError, repository 가드 없음, run 재부착, criterion String(64), env.py 주석 갱신, caplog 전제 실측), 오염 0건(소스 7파일+보고서 스캔 클린). **Ruling**: model_identifier "" 경계는 계약 문자 그대로 수용 → Phase 7 트리거 설정 검증으로 수렴(체크포인트 기록)
 - 2026-12-27: **Phase 5-4 settlement** (e875439) — 평가 항목별 실행 오케스트레이션(execute_evaluation 6단계: context→messages→LLM→schema→validation→prompt_version 기록) + 판단 보류 처리(has_deferred_judgement/get_limitations_summary/get_missing_information_summary) + EvaluationExecutionError 래핑, 15 tests(574+4 full suite, baseline 559+4 preserved), worker 결정 10건 수락(__init__.py export, ValidationError catch, dead import 제거, sorted(set) 결정론적 순서, evaluation 변수명, ChatCompletionResponse import 경로, 예외 tuple 명시, prompt_version 성공 시만 기록, MagicMock spec, 예외 메시지 contract 그대로), 오염 0건. **Scope flags**: rule-2/rule-5 validation 이월, model_identifier 기록 이월
 - 2026-12-27: **Phase 5-3 settlement** (930b244) — Pydantic 출력 스키마(EvaluationCriterion/EvaluationResult) + Evidence ID 참조 검증(존재/Repository/AnalysisRun 격리), str↔UUID normalization(worker decision 2, context.py:161 근거), 28 tests(559+4 full suite, baseline 531+4 preserved), worker 결정 6건 수락(__init__.py export 추가, str↔UUID normalization, English docstrings, extra fields ignored, in-memory fixtures, ruff auto-fixes), 오염 0건
 - 2026-12-27: **Phase 5-2 settlement** (b90f74e) — Context Builder + Prompt Version 관리(build_evaluation_context 5개 블록 + PROMPT_VERSION="eval-v1" + MAX_EVIDENCE_ITEMS=50/MAX_FACTS_PER_CATEGORY=10), 22 tests(531+4 full suite, baseline 509+4 preserved), Option A ruling 적용(미수집 필드 5건 제외: repository language/stars/forks/open_issues, test_frameworks, has_docs/doc_files, first_commit/contributors), worker 결정 15건 수락(5건 Option A 제외 + 10건 design choices within Option A), 오염 0건
