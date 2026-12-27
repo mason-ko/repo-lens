@@ -14,9 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- Phase 3 Wave 2.5: P3-3.1 마이크로 픽스(`spec-p3-runner-utf8.md`) — P2-1 runner UTF-8 디코딩(P3-3 검증 중 실발견 버그: cp949 로케일 디코드 → 거짓 빈 커밋 사실; P3-3은 executor 주입 우회, runner 자체 수정은 Coordinator 지시) 디스패치
-- Wave 2 settlement 완료: P3-3 (070a58a) — 탐지기 6+git 이력, 120 tests, 전역 383 passed+4 skipped 독립 재실행 일치, worker 결정 10건 수락(hook 안전장치 미전달 판단 포함)
-- Wave 예정: P3-4 서비스 오케스트레이션+5 fixture 검증 → P3-5 문서 → P3-6 QA 게이트
+- Phase 3 Wave 3: P3-4 분석 서비스 오케스트레이션 + 5 fixture 검증(`spec-p3-orchestration.md`) 디스패치 — Wave 2.5 settlement 완료(P3-3.1 c69c677: runner UTF-8 픽스, 386 passed+4 skipped)
+- Wave 예정: P3-5 문서 → P3-6 QA 게이트 → Phase 3 체크포인트(push+CI)
 
 ## Blockers / decisions
 - 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 (1) Phase 1 실계정 sync (2) Phase 2 실계정 clone+update 멱등 (3) "실제 보유 레포 생태계 확인"에 따른 Phase 3 언어 지원 범위 확정 (§7.4 결정 2 baseline: Python+JS/TS 우선, 타 생태계는 매니페스트 존재 탐지만 → 의존성 UNKNOWN)
@@ -27,10 +26,11 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- P3-3.1 settlement(비아스키 픽스처 전/후 실측 확인) → P3-4 스펙·디스패치(동기 흐름 create status="RUNNING" + FactCandidate 소비 계약 반영) → 문서 → QA → Phase 3 체크포인트
+- P3-4 settlement(5 fixture 대조표 검증) → P3-5 문서 스펙·디스패치 → P3-6 QA → Phase 3 체크포인트(보고서+push+CI 관측)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: P3-3.1 settlement (c69c677) — runner UTF-8 픽스(+9줄: encoding="utf-8"+errors="replace"), 수정 전 실패 실측(KeyError/빈 문자열 단정) + 기제 규명(cp949 reader-thread UnicodeDecodeError → 빈 stdout) + git for Windows `commit -F` 바이트 재인코딩 실측(E9→C3 A9) → plumbing 픽스처, 전역 386 passed+4 skipped 독립 재실행 일치, 오염 0건. P2-3 클론 경로 등 run_git 소비자는 자동 수혜
 - 2026-12-27: P3-3 settlement (070a58a) — 탐지기(facts/manifests/documentation/testing/ci)+git 이력 수집기 13파일, 신규 120 tests·전역 383 passed+4 skipped 독립 재실행 일치, 오염 0건, worker 결정 10건 수락. **P2-1 runner UTF-8 버그 실발견**(cp949 디코드 → 거짓 빈 커밋 사실) — P3-3은 executor 우회(방어 심층으로 유지), runner 수정은 P3-3.1 마이크로 태스크로 디스패치
 - 2026-12-27: P3-2 settlement (300fcb1) — 스캐너 코어 8파일(트리·한도·언어·junction 보강), 전체 pytest 263 passed+4 skipped 독립 재실행 일치, 오염 0건, worker 결정 16건 전부 수락(BINARY_EXTENSIONS/read_failed 확장/junction 테스트/상대 POSIX 출력)
 - 2026-12-27: P3-1 settlement (b916bb1) — Analysis 도메인+마이그레이션 2fa00e246106+영속화 헬퍼 7파일, subset pytest 21 passed + alembic upgrade/downgrade round trip + scoped ruff 독립 검증, 오염 0건, 편차 2건 수락(env.py registration / utc_now_naive import), worker 결정 11건 수락
