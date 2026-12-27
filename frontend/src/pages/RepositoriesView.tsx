@@ -1,5 +1,6 @@
 /**
- * Presentational repositories list view (Phase 1-4, Phase 2-2 clone UI).
+ * Presentational repositories list view (Phase 1-4, Phase 2-2 clone UI,
+ * Phase 7-5 R-D2 per-row detail link).
  *
  * Props-driven so all four UI states (loading / error / empty / list) are
  * render-testable without a DOM (react-dom/server) — the project has no
@@ -11,6 +12,7 @@
  * messages come from the same untrusted repository content path and follow
  * the same rule.
  */
+import { Link } from 'react-router'
 import type { CloneResult, RepositoriesResponse, RepositoryOut, SyncResult } from '../api/repositories.ts'
 import { describeCloneError, describeSyncError } from '../api/repositories.ts'
 import { failedIdsOf, formatDate, formatCloneSummary } from './repositoriesHelpers.ts'
@@ -193,6 +195,13 @@ function RepositoryTable({
               >
                 {repo.full_name}
               </a>
+              {/* Phase 7-5 (R-D2): per-row navigation into the detail screen. */}
+              <Link
+                to={`/repositories/${repo.id}`}
+                className="mt-1 block text-xs text-gray-500 hover:underline"
+              >
+                상세
+              </Link>
             </td>
             <td className="py-2 pr-4">
               <VisibilityBadge visibility={repo.visibility} />

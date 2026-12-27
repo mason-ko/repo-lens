@@ -1,9 +1,11 @@
 /**
- * App shell (Phase 7-4, ruling R-F3): owns the route table (7 screens +
- * catch-all) and the global layout (nav + <Outlet/>). The repositories
- * list moved from `/` to `/repositories` (Repository Explorer); the
- * remaining Phase 7 screens land in later waves (P7-5~P7-7) and render
- * the shared PlaceholderPage with an honest pending note until then.
+ * App shell (Phase 7-4, ruling R-F3; Phase 7-5 route wiring): owns the
+ * route table (7 screens + catch-all) and the global layout (nav +
+ * <Outlet/>). The repositories list moved from `/` to `/repositories`
+ * (Repository Explorer); Dashboard and Repository Detail landed in P7-5,
+ * and the remaining Phase 7 screens (P7-6~P7-7: Decision History,
+ * Evaluation Review, Evidence Explorer) render the shared PlaceholderPage
+ * with an honest pending note until their wave.
  * The nav carries only the three global links (대시보드/저장소/설정) —
  * run-scoped routes are reached through their parent screens (P7-5+), so
  * no dead links are invented. Placeholder titles are the
@@ -11,7 +13,9 @@
  * ruling.
  */
 import { NavLink, Outlet, Route, Routes } from 'react-router'
+import DashboardPage from './pages/DashboardPage.tsx'
 import RepositoriesPage from './pages/RepositoriesPage.tsx'
+import RepositoryDetailPage from './pages/RepositoryDetailPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
 import { PlaceholderPage } from './pages/PlaceholderPage.tsx'
 
@@ -48,12 +52,9 @@ function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="/" element={<PlaceholderPage title="Dashboard" />} />
+        <Route path="/" element={<DashboardPage />} />
         <Route path="/repositories" element={<RepositoriesPage />} />
-        <Route
-          path="/repositories/:repositoryId"
-          element={<PlaceholderPage title="Repository Detail" />}
-        />
+        <Route path="/repositories/:repositoryId" element={<RepositoryDetailPage />} />
         <Route
           path="/repositories/:repositoryId/decisions"
           element={<PlaceholderPage title="Decision History" />}

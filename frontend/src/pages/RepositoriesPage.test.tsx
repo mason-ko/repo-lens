@@ -8,9 +8,14 @@
  * `src/pages/RepositoriesView.test.tsx` — react-query's optimistic
  * fetch-on-mount semantics make an SSR-rendered query error state
  * non-deterministic, so error UI is asserted at the view level instead.
+ *
+ * Phase 7-5 (R-D2) update: the container renders inside MemoryRouter — the
+ * view's new per-row detail link (`Link`) requires router context. Helper
+ * only; no assertion was altered.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { repositoriesQueryKey } from '../hooks/useRepositories.ts'
 import { jsonResponse, makeRepository } from '../test/fixtures.ts'
@@ -23,7 +28,9 @@ afterEach(() => {
 function renderPage(client: QueryClient): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <RepositoriesPage />
+      <MemoryRouter>
+        <RepositoriesPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }

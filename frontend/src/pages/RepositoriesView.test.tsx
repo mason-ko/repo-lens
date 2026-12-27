@@ -3,9 +3,14 @@
  * no testing-library — new dependencies are out of scope). Covers the four
  * UI states (loading/error/empty/list), visibility badge mapping, sync
  * summary + per-code error guidance, and selection rendering.
+ *
+ * Phase 7-5 (R-D2) update: renders inside MemoryRouter — the new per-row
+ * detail link (`Link` to `/repositories/{id}`) requires router context. The
+ * render helper is the only existing-test change; no assertion was altered.
  */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { ApiRequestError } from '../api/repositories.ts'
 import { makeCloneItem, makeCloneResult, makeFailedCloneItem, makeRepository } from '../test/fixtures.ts'
 import { RepositoriesView } from './RepositoriesView.tsx'
@@ -47,7 +52,11 @@ function viewProps(overrides: Partial<RepositoriesViewProps> = {}): Repositories
 }
 
 function render(overrides: Partial<RepositoriesViewProps> = {}): string {
-  return renderToStaticMarkup(<RepositoriesView {...viewProps(overrides)} />)
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <RepositoriesView {...viewProps(overrides)} />
+    </MemoryRouter>,
+  )
 }
 
 describe('RepositoriesView states', () => {
@@ -302,5 +311,20 @@ describe('RepositoriesView clone row state', () => {
     expect(html).toContain('mason/repo-lens')
     expect(html).toContain('분기 발생')
     expect(html).not.toContain('재시도 가능')
+  })
+})
+
+describe('RepositoriesView detail navigation (Phase 7-5 R-D2)', () => {
+  it('renders a per-row detail link to /repositories/{id} alongside the unchanged html_url link', () => {
+    const html = render({ data: listData })
+
+    // Every row links into the detail screen (react-router Link → anchor).
+    expect(html).toContain(`href="/repositories/${publicRepo.id}"`)
+    expect(html).toContain(`href="/repositories/${privateRepo.id}"`)
+    expect(html).toContain('>상세</a>')
+
+    // The pre-existing external link behavior is untouched (R-D2: 목록 불변).
+    expect(html).toContain('href="https://github.com/mason/repo-lens"')
+    expect(html).toContain('target="_blank"')
   })
 })

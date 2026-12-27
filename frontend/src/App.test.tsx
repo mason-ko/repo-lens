@@ -27,10 +27,13 @@ function renderAt(path: string): string {
   )
 }
 
-/** The five placeholder routes and their screen titles (DEVELOPMENT_PLAN). */
+/**
+ * The remaining placeholder routes and their screen titles
+ * (DEVELOPMENT_PLAN). Phase 7-5 replaced the Dashboard (`/`) and Repository
+ * Detail (`/repositories/:repositoryId`) placeholders with real screens —
+ * the other three land in P7-6/P7-7.
+ */
 const PLACEHOLDER_ROUTES: Array<[string, string]> = [
-  ['/', 'Dashboard'],
-  ['/repositories/some-repository-id', 'Repository Detail'],
   ['/repositories/some-repository-id/decisions', 'Decision History'],
   ['/analysis-runs/some-run-id/evaluation', 'Evaluation Review'],
   ['/analysis-runs/some-run-id/evidence', 'Evidence Explorer'],
@@ -43,6 +46,23 @@ describe('App route table', () => {
       expect(html).toContain(title)
       expect(html).toContain('후속 Phase 7 wave에서 구현 예정입니다.')
     }
+  })
+
+  it('mounts DashboardPage at / (Phase 7-5 first paint)', () => {
+    const html = renderAt('/')
+    expect(html).toContain('Dashboard')
+    expect(html).toContain('animate-pulse')
+    // CTA chrome renders in every state.
+    expect(html).toContain('저장소 Explorer 열기')
+  })
+
+  it('mounts RepositoryDetailPage at /repositories/:repositoryId (Phase 7-5 first paint)', () => {
+    const html = renderAt('/repositories/some-repository-id')
+    // Heading falls back to the route param while the detail query is pending.
+    expect(html).toContain('some-repository-id')
+    expect(html).toContain('animate-pulse')
+    // The re-evaluation trigger button is page chrome (R-D4) — markup-scoped.
+    expect(html).toContain('>재평가 트리거</button>')
   })
 
   it('mounts RepositoriesPage at /repositories (first paint)', () => {
