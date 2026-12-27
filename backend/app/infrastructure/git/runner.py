@@ -129,6 +129,13 @@ def run_git(
     command = [GIT_EXECUTABLE, *args]
     logger.debug("executing git command: %s", command)
     try:
+        # Git emits UTF-8, so decode it as such: ``text=True`` with no
+        # ``encoding`` uses the host locale codepage (cp949 here), and a
+        # non-ASCII subject or branch name then crashes the subprocess reader
+        # thread — the empty stdout becomes a false "no recent commits" fact
+        # (P3-3 worker decision 6). ``errors="replace"`` is the legacy-
+        # encoding safety net: a strict decode would raise UnicodeDecodeError
+        # into callers (P2-3 classification) instead of substituting.
         completed = run(
             command,
             cwd=cwd,
@@ -136,6 +143,8 @@ def run_git(
             timeout=timeout,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             shell=False,
             check=False,
         )

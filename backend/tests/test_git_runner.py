@@ -110,6 +110,23 @@ def test_arguments_reach_executor_as_array_with_shell_disabled() -> None:
     assert kwargs["check"] is False
 
 
+def test_subprocess_call_decodes_as_utf8_with_replace_safety_net() -> None:
+    # Regression (P3-3 worker decision 6): git emits UTF-8, but ``text=True``
+    # with no ``encoding`` decodes with the host locale codepage (cp949 on
+    # this machine) — a non-ASCII subject crashes the reader thread and the
+    # empty stdout becomes a false "no recent commits" fact. ``encoding=
+    # "utf-8"`` decodes git's actual output; ``errors="replace"`` keeps
+    # legacy-encoding bytes from raising UnicodeDecodeError into callers
+    # (P2-3 classification): substitution, never a crash.
+    executor = RecordingExecutor(result=make_result(0))
+
+    run_git(["log", "--format=%s"], executor=executor)
+
+    assert executor.last_kwargs["text"] is True
+    assert executor.last_kwargs["encoding"] == "utf-8"
+    assert executor.last_kwargs["errors"] == "replace"
+
+
 def test_command_string_is_rejected_before_execution() -> None:
     executor = RecordingExecutor(result=make_result(0))
 
@@ -386,3 +403,66 @@ def test_clone_of_missing_local_path_returns_failure_result(tmp_path: Path) -> N
     assert result.exit_code is not None and result.exit_code != 0
     assert result.timed_out is False
     assert result.stderr  # git explains the failure
+
+
+def test_non_ascii_commit_subject_roundtrips_through_log(tmp_path: Path) -> None:
+    # Regression (P3-3 worker decision 6): the runner decoded git's UTF-8
+    # output with the host locale codepage (cp949 here) — the reader thread
+    # crashed and stdout came back empty, so a repository full of non-ASCII
+    # subjects reported zero commits. An ASCII-only fixture cannot catch
+    # this; the Korean subject must come back byte-exact from ``git log``.
+    source = tmp_path / "korean"
+    init = run_git(["init", "-b", "main", str(source)])
+    assert init.exit_code == 0, init.stderr
+    (source / "README.md").write_text("# fixture repository\n", encoding="utf-8")
+    git_commit(source, "초기 커밋 가나다")
+
+    log = run_git(["log", "--format=%s"], cwd=source)
+
+    assert log.exit_code == 0, log.stderr
+    assert log.timed_out is False
+    assert log.stdout.strip() == "초기 커밋 가나다"
+
+
+def test_invalid_utf8_commit_bytes_are_replaced_not_raised(tmp_path: Path) -> None:
+    # ``errors="replace"`` safety net: commit objects may carry arbitrary
+    # bytes. ``git commit -F`` cannot deliver them on this git for Windows
+    # build (observed: a raw 0xE9 message byte is re-encoded to UTF-8 C3 A9
+    # at commit time), so the fixture builds the commit object directly with
+    # ``hash-object`` plumbing — byte-exact, no message processing. The
+    # runner must return substituted output (U+FFFD) instead of raising
+    # UnicodeDecodeError: a strict decode would crash P2-3 classification.
+    source = tmp_path / "invalid-bytes"
+    init = run_git(["init", "-b", "main", str(source)])
+    assert init.exit_code == 0, init.stderr
+    (source / "README.md").write_text("# fixture repository\n", encoding="utf-8")
+    git_commit(source, "base commit")
+
+    tree = run_git(["rev-parse", "HEAD^{tree}"], cwd=source)
+    parent = run_git(["rev-parse", "HEAD"], cwd=source)
+    assert tree.exit_code == 0, tree.stderr
+    assert parent.exit_code == 0, parent.stderr
+    object_bytes = (
+        f"tree {tree.stdout.strip()}\n"
+        f"parent {parent.stdout.strip()}\n"
+        "author RepoLens Fixture <fixture@example.com> 1798364664 +0900\n"
+        "committer RepoLens Fixture <fixture@example.com> 1798364664 +0900\n"
+        "\n"
+    ).encode("ascii") + b"latin-1 \xe9 byte subject\n"
+    object_file = tmp_path / "commit-object.txt"
+    object_file.write_bytes(object_bytes)
+
+    stored = run_git(
+        ["hash-object", "-w", "-t", "commit", str(object_file)], cwd=source
+    )
+    assert stored.exit_code == 0, stored.stderr
+    update = run_git(
+        ["update-ref", "refs/heads/main", stored.stdout.strip()], cwd=source
+    )
+    assert update.exit_code == 0, update.stderr
+
+    log = run_git(["log", "-1", "--format=%s"], cwd=source)
+
+    assert log.exit_code == 0, log.stderr
+    assert "\ufffd" in log.stdout  # the invalid byte is replaced, never raised
+    assert "latin-1" in log.stdout  # the surrounding ASCII survives intact
