@@ -7,6 +7,7 @@
 import type { AnalysisRunOut, RunFactOut } from '../api/analysis.ts'
 import type { DecisionOut } from '../api/decision.ts'
 import type { EvaluationOut, RecommendationOut } from '../api/evaluation.ts'
+import type { EvidenceOut, EvidenceValidateResponse } from '../api/evidence.ts'
 import type { CloneItemResult, CloneResult, RepositoryOut } from '../api/repositories.ts'
 import type { LlmSettingsOut } from '../api/settings.ts'
 
@@ -135,6 +136,41 @@ export function makeRecommendation(overrides: Partial<RecommendationOut> = {}): 
     evidence_ids: ['00000000-0000-4000-8000-0000000000e1'],
     limitations: [],
     created_at: '2026-12-27T09:04:00Z',
+    ...overrides,
+  }
+}
+
+/**
+ * An `EvidenceOut` row (P7-6 contract shape — a VALID MANIFEST evidence).
+ * The id matches the `makeEvaluation`/`makeRecommendation` evidence_ids
+ * default (the citation chain is coherent across fixtures).
+ */
+export function makeEvidence(overrides: Partial<EvidenceOut> = {}): EvidenceOut {
+  return {
+    id: '00000000-0000-4000-8000-0000000000e1',
+    analysis_run_id: '00000000-0000-4000-8000-00000000000a',
+    repository_id: '00000000-0000-4000-8000-000000000001',
+    category: 'manifest',
+    source_type: 'MANIFEST',
+    source_path: 'package.json',
+    locator_json: { package_name: 'repo-lens' },
+    observation: 'package.json declares the project name repo-lens.',
+    excerpt: '{ "name": "repo-lens" }',
+    content_hash: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
+    collected_at: '2026-12-27T09:01:00Z',
+    validity_status: 'VALID',
+    ...overrides,
+  }
+}
+
+/** An `EvidenceValidateResponse` (P7-6 contract shape — hash-match re-check). */
+export function makeEvidenceValidateResult(
+  overrides: Partial<EvidenceValidateResponse> = {},
+): EvidenceValidateResponse {
+  return {
+    evidence_id: '00000000-0000-4000-8000-0000000000e1',
+    validity_status: 'VALID',
+    reason: 'content hash matches the source file',
     ...overrides,
   }
 }

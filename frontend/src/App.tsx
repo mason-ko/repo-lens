@@ -1,11 +1,11 @@
 /**
- * App shell (Phase 7-4, ruling R-F3; Phase 7-5 route wiring): owns the
+ * App shell (Phase 7-4, ruling R-F3; Phase 7-5/7-6 route wiring): owns the
  * route table (7 screens + catch-all) and the global layout (nav +
  * <Outlet/>). The repositories list moved from `/` to `/repositories`
- * (Repository Explorer); Dashboard and Repository Detail landed in P7-5,
- * and the remaining Phase 7 screens (P7-6~P7-7: Decision History,
- * Evaluation Review, Evidence Explorer) render the shared PlaceholderPage
- * with an honest pending note until their wave.
+ * (Repository Explorer); Dashboard and Repository Detail landed in P7-5;
+ * Evaluation Review and Evidence Explorer landed in P7-6. The remaining
+ * Phase 7 screen (P7-7: Decision History) renders the shared PlaceholderPage
+ * with an honest pending note until its wave.
  * The nav carries only the three global links (대시보드/저장소/설정) —
  * run-scoped routes are reached through their parent screens (P7-5+), so
  * no dead links are invented. Placeholder titles are the
@@ -14,6 +14,8 @@
  */
 import { NavLink, Outlet, Route, Routes } from 'react-router'
 import DashboardPage from './pages/DashboardPage.tsx'
+import EvaluationReviewPage from './pages/EvaluationReviewPage.tsx'
+import EvidenceExplorerPage from './pages/EvidenceExplorerPage.tsx'
 import RepositoriesPage from './pages/RepositoriesPage.tsx'
 import RepositoryDetailPage from './pages/RepositoryDetailPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
@@ -59,14 +61,8 @@ function App() {
           path="/repositories/:repositoryId/decisions"
           element={<PlaceholderPage title="Decision History" />}
         />
-        <Route
-          path="/analysis-runs/:runId/evaluation"
-          element={<PlaceholderPage title="Evaluation Review" />}
-        />
-        <Route
-          path="/analysis-runs/:runId/evidence"
-          element={<PlaceholderPage title="Evidence Explorer" />}
-        />
+        <Route path="/analysis-runs/:runId/evaluation" element={<EvaluationReviewPage />} />
+        <Route path="/analysis-runs/:runId/evidence" element={<EvidenceExplorerPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route
           path="*"

@@ -30,13 +30,12 @@ function renderAt(path: string): string {
 /**
  * The remaining placeholder routes and their screen titles
  * (DEVELOPMENT_PLAN). Phase 7-5 replaced the Dashboard (`/`) and Repository
- * Detail (`/repositories/:repositoryId`) placeholders with real screens —
- * the other three land in P7-6/P7-7.
+ * Detail (`/repositories/:repositoryId`) placeholders; Phase 7-6 replaced
+ * Evaluation Review and Evidence Explorer — only Decision History (P7-7)
+ * remains a placeholder.
  */
 const PLACEHOLDER_ROUTES: Array<[string, string]> = [
   ['/repositories/some-repository-id/decisions', 'Decision History'],
-  ['/analysis-runs/some-run-id/evaluation', 'Evaluation Review'],
-  ['/analysis-runs/some-run-id/evidence', 'Evidence Explorer'],
 ]
 
 describe('App route table', () => {
@@ -63,6 +62,24 @@ describe('App route table', () => {
     expect(html).toContain('animate-pulse')
     // The re-evaluation trigger button is page chrome (R-D4) — markup-scoped.
     expect(html).toContain('>재평가 트리거</button>')
+  })
+
+  it('mounts EvaluationReviewPage at /analysis-runs/:runId/evaluation (Phase 7-6 first paint)', () => {
+    const html = renderAt('/analysis-runs/some-run-id/evaluation')
+    // Heading + run reference render while the queries are pending.
+    expect(html).toContain('Evaluation Review')
+    expect(html).toContain('some-run-id')
+    expect(html).toContain('animate-pulse')
+    // The placeholder pending note is gone (the route is a real screen).
+    expect(html).not.toContain('후속 Phase 7 wave에서 구현 예정입니다.')
+  })
+
+  it('mounts EvidenceExplorerPage at /analysis-runs/:runId/evidence (Phase 7-6 first paint)', () => {
+    const html = renderAt('/analysis-runs/some-run-id/evidence')
+    expect(html).toContain('Evidence Explorer')
+    expect(html).toContain('some-run-id')
+    expect(html).toContain('animate-pulse')
+    expect(html).not.toContain('후속 Phase 7 wave에서 구현 예정입니다.')
   })
 
   it('mounts RepositoriesPage at /repositories (first paint)', () => {
