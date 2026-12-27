@@ -13,6 +13,11 @@ dependencies = [
     "pydantic-settings==2.16.4",
     "sqlalchemy==2.1.10",
     "alembic==1.20.1",
+    # httpx: production GitHub REST client (Phase 1-2) and fastapi.testclient
+    # (P0-6). Exact pin per the backend lockfile strategy
+    # (docs/PROJECT_CONTEXT.md section 7.1); httpx2 re-evaluation is a
+    # Phase 2 decision (PROJECT_CONTEXT section 7.2).
+    "httpx==0.29.0",
 ]
 
 [project.optional-dependencies]
@@ -20,9 +25,6 @@ dependencies = [
 dev = [
     "pytest==9.2.0",
     "ruff==0.17.8",
-    # httpx: required by fastapi.testclient.TestClient (P0-6). Exact pin per
-    # the backend lockfile strategy (docs/PROJECT_CONTEXT.md section 7.1).
-    "httpx==0.29.0",
 ]
 
 [build-system]
