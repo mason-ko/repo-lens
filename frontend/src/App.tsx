@@ -1,17 +1,13 @@
-import { apiBaseUrl } from './config.ts'
+import RepositoriesPage from './pages/RepositoriesPage.tsx'
 
+/**
+ * App shell (Phase 1-4): the repositories list page is the Phase 1 entry
+ * point (ARCHITECTURE.md §9 — dashboard-first, not a chatbot). The Phase 0
+ * scaffold placeholder text was replaced by the product page; the page
+ * component owns its own layout/header.
+ */
 function App() {
-  return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-semibold tracking-tight">RepoLens</h1>
-      <p className="mt-2 text-sm text-gray-600">
-        Frontend scaffold (Phase 0). Product dashboard screens land in Phase 7.
-      </p>
-      <p className="mt-1 text-xs text-gray-500">
-        API base URL: <code>{apiBaseUrl}</code>
-      </p>
-    </main>
-  )
+  return <RepositoriesPage />
 }
 
 export default App
