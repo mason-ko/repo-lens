@@ -5,6 +5,7 @@ from sqlalchemy import engine_from_config, pool
 from alembic import context
 from app.core.config import Settings
 from app.domain.analysis.models import AnalysisRun, RepositoryFact  # noqa: F401
+from app.domain.comparison.models import RepositoryRelation  # noqa: F401
 from app.domain.evaluation.models import Evaluation  # noqa: F401
 from app.domain.evidence.models import Evidence  # noqa: F401
 from app.domain.recommendation.models import Recommendation, UserDecision  # noqa: F401
@@ -34,9 +35,10 @@ config.set_main_option(
 # DeclarativeBase lives in app.infrastructure.database.base, and importing
 # app.domain.repositories.models, app.domain.analysis.models (Phase 3-1),
 # app.domain.evaluation.models (Phase 5-5), app.domain.evidence.models
-# (Phase 4-1), and app.domain.recommendation.models (Phase 6-1) above
-# registers the Repository, AnalysisRun, RepositoryFact, Evaluation,
-# Evidence, Recommendation, and UserDecision tables on Base.metadata (the
+# (Phase 4-1), app.domain.recommendation.models (Phase 6-1), and
+# app.domain.comparison.models (Phase 8-1) above registers the Repository,
+# AnalysisRun, RepositoryFact, Evaluation, Evidence, Recommendation,
+# UserDecision, and RepositoryRelation tables on Base.metadata (the
 # F401 noqa directives above silence those registration-only imports).
 target_metadata = Base.metadata
 
