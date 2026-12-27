@@ -4,7 +4,7 @@
 
 - **Name:** RepoLens (Repository Intelligence)
 - **One-line description:** A local-first AI tool that analyzes multiple Git repositories and explains their technical characteristics, implementation completeness, maintenance value, and portfolio value with evidence, helping decide what to keep, improve, archive, or delete.
-- **Current phase:** Design — design documents (PRD, Architecture, Data Model, Development Plan) are placed and internally consistent; `docs/DEVELOPMENT_PLAN.md` Phase 0 has not started.
+- **Current phase:** Implementation — design documents are placed and internally consistent; Phase 0 (project foundation) is complete and verified (QA APPROVED + CI first run green, 2026-12-21); Phase 1 (GitHub Repository Discovery) is in progress per `docs/DEVELOPMENT_PLAN.md`.
 - **Primary owner:** The product owner (repository user) reviews and approves; implementation is done by a local AI coding agent following `docs/DEVELOPMENT_PLAN.md` and the RepoLens rules in `AGENTS.md`.
 
 ## 2. Goal and users
@@ -75,6 +75,10 @@ Record durable decisions here or link to a dedicated decision log. Do not use ch
 | 2026-12-21 | README.md merge approach: preserve template operating sections, add a RepoLens identity section at top, update the Repository map tree | Wholesale replacement would lose Orca template operating docs (placement plan §3.2; executed by the parallel README worker) | Coordinator |
 | 2026-12-21 | .gitignore merge approach: append-only — preserve all existing rules (especially `.orca/local|cache|tmp/`, `.env`, `!.env.example`); add ZIP patterns as a new commented group after de-duplication | The ZIP .gitignore lacks Orca runtime ignores; replacing would break state isolation (placement plan §3.3; executed by the parallel README/.gitignore worker) | Coordinator |
 | 2026-12-21 | `repository-intelligence-project.zip` handling deferred to the user: commit vs delete after extraction is a user decision; workers do not commit, move, or delete it | User file outside worker scope (placement plan §4) | User (via Coordinator) |
+| 2026-12-27 | Phase 0 closed as verified: QA APPROVED (`.orca/state/reports/task_e6f4570e785e-qa.md`), checkpoint push (16 commits, `96d318e..ab67814`), CI first run green (20/20 steps) | All Phase 0 completion criteria re-executed with captured evidence; user-authorized push | Coordinator |
+| 2026-12-27 | N1 schema mappings and observations O-A–O-E (P0-A report) deferred to the phases that implement the affected entities; no design-document edits now | User delegated disposition (2026-12-27); the items are detail-level gaps, not contradictions — resolving them at implementation time avoids speculative schema changes | Coordinator (user-delegated) |
+| 2026-12-27 | Keep httpx==0.29.0 for the Phase 1 GitHub client and tests; httpx2 migration re-evaluated in Phase 2 | The Starlette testclient deprecation warning is cosmetic; Phase 1 introduces real HTTP client usage — decide again when clone/fetch infrastructure lands | Coordinator (user-delegated) |
+| 2026-12-27 | alembic artifacts stay under ruff coverage (manual cleanup convention); ruff default ruleset kept | P0-6 established both; no configuration change needed | Coordinator (user-delegated) |
 
 ### 7.1 Phase 0 stack decisions (2026-12-21)
 
@@ -91,3 +95,16 @@ Durable stack decisions confirmed before Phase 0 implementation starts. Correspo
 9. **TypeScript version** — deferred to the P0-4 scaffolding point (survey matrix baseline: TypeScript 7.1.2 stable).
 
 **Lockfile strategy** (Coordinator convention): backend pins exact versions in `pyproject.toml`; frontend commits `package-lock.json`.
+
+### 7.2 Phase 1 integration decisions (2026-12-27)
+
+Coordinator decisions for GitHub Repository Discovery (user delegated autonomous progress on 2026-12-27). Recorded before implementation so task specs and code share one contract.
+
+1. **API routes**: `GET /repositories` (list) and `POST /repositories/sync` (trigger discovery) — no `/api` prefix, consistent with the existing `/health`. Response shapes and error codes are pinned identically in the P1-3 and P1-4 task specs (single mirrored contract).
+2. **RepositoryOut fields**: DATA_MODEL `Repository` fields minus `local_path` (internal, Phase 2); timestamps as ISO 8601 strings.
+3. **Sync execution**: synchronous request-scoped execution (no queue) — MVP scale is a single account listing; ARCHITECTURE §8 background jobs arrive with Phase 2 clone operations.
+4. **CORS**: allow `http://localhost:5173` and `http://127.0.0.1:5173` (dev only), no credentials — required for the Phase 1 UI to call the local API.
+5. **Selection semantics**: the Phase 1 UI keeps selection client-side only; persistence starts in Phase 2 (DATA_MODEL has no `selected` field).
+6. **Error mapping**: GitHub auth/permission → 401 `AUTH_FAILED`; rate limit → 429 `RATE_LIMITED` (+ `retry_after`); network/5xx → 502 `GITHUB_UNREACHABLE`; empty `GITHUB_TOKEN` → 401 with a not-configured message. Tokens never appear in responses or logs.
+7. **Testing strategy**: fixture JSON + httpx `MockTransport` (no new dependencies); a real-account run is pending until the user sets `GITHUB_TOKEN` in `.env` — the completion criterion "collect the repository list from the real account" stays open until then.
+8. **GitHub endpoint**: `GET https://api.github.com/user/repos` with `per_page=100` and stable `sort=full_name` pagination; the `private` boolean maps to `visibility` (`true` → `PRIVATE`, otherwise `PUBLIC`).
