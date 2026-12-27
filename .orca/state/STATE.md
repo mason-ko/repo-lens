@@ -14,8 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 5 complete** — QA APPROVED(P5-7, f3ec7c0, blocking 0): 전 스택 593+4/76/76 정확 일치, 안전 감사 위반 0, 평가/Evidence 규율 위반 0, 완료 조건 :148/:149/:150/:152 충족 + :147/:151 오너 대기 정직 기록, §12 사실 스팟체크 전부 일치, 오염 0건(33파일), 크로스-phase 일관성 위반 0. 체크포인트: PROJECT_CONTEXT §7.6 결정 14건 기록 + §1 갱신(Phase 5 complete)
-- **Phase 6 킥오프 진행 중** — run_261df89b990f 생성, Wave 8태스크 설계 완료, P6-1 디스패치(ctx_d27e2260249f) 실행 중. CI 관측 기록 완료(8b0350b)
+- **P6-1 settlement 완료** (f759805) — Recommendation/UserDecision 도메인 모델 + 마이그레이션 f24cf6cbae63: Coordinator 독립 검증 pytest 601+4 정확 일치, ruff 클린, round trip(upgrade→downgrade -1→upgrade→check) 전 exit 0 재검증, 오염 0건(6파일+대조), 코드 리뷰 관례 준수 확인, worker decision 5건 수락(validator `-> str` 시그니처 — spec 준수, 상위 호환, docstring 기록)
+- **Phase 6 다음**: P6-2 평가 프로필 기본값 구성(작업 6) 스펙 — 평가 항목 어휘 출처 확인 후 Wave 2 디스패치. R2 rule-2 어휘 선행 조건
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
@@ -29,13 +29,14 @@
 
 ## Next action
 - Phase 5 체크포인트 **완료** — push(f27c83e..9bd16aa) + CI run 52104222085 green 관측·기록(8b0350b)
-- **P6-1 워커 대기 중** (ctx_d27e2260249f, run_261df89b990f): Recommendation/UserDecision 도메인 모델 + 단일 마이그레이션 — worker_done 시 settlement cycle (독립 pytest 재실행 + round trip 재검증 + 오염 스캔 + ruling adjudication)
+- **P6-2 디스패치 준비**: 평가 프로필 기본값 구성 스펙 작성 — 평가 항목 어휘의 문서 출처 확인(DATA_MODEL/PRD/ARCHITECTURE grep) 후 최소 합리적 기본값 결정(규칙 7:Convention 부재 시 smallest reasonable choice + 기록), R2 rule-2 검증 연동 판단
 - Phase 6 Wave 설계 완료: P6-1(도메인) → P6-2(평가 프로필 — R2 rule-2 어휘 선행) → P6-3(추천 정책 FR-06/07) → P6-4(추천 저장/오케스트레이션 :157) → P6-5(결정 서비스 :160) → P6-6(개선 명세서 MD FR-11) → P6-7(문서 §13) → P6-8(QA). 이월 반영: rule-5 최소 관련성 검증은 P6-3/P6-4 신규 코드에 적용 판단, model_identifier ""는 Phase 7 유지. 잔여 계승: httpx2 재평가, 프로덕션 FK PRAGMA, _utf8_executor 정리, read_failed 가시성, other_extensions 미영속화, script.py.mako, jsdom/testing-library
 - 오너 보고서 체크포인트 전달 항목: (1) 완료 조건 :147/:151 — 로컬 LLM 엔드포인트 필요(GITHUB_TOKEN과 동일 등급 오너 대기) (2) §7.3 DATA_MODEL gap(clone-job/error) + fact_key 수준 조인 정밀도 (3) GITHUB_METADATA category ruling (4) R3 missing_information_json 편차 + R2 rule-2/5 보류 검토 요청
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: **P6-1 settlement** (f759805) — Recommendation(9필드, :104-124)+UserDecision(6필드, :126-137) 도메인 모델, 6종 카테고리 어휘(:118-124)+독립 confidence 상수, UNIQUE 0..1(:172)+append-only(:137)+bare FK(:183)+CHECK 없음(7.4-6), 단일 마이그레이션 f24cf6cbae63(create_analysis_tables 선례), env.py 등록. 검증: pytest 601+4(기준선 593+4+신규 8) 독립 재실행 일치, round trip+alembic check 전 exit 0, 오염 0건(양성 대조 포함), worker decision 5건 수락(validator `-> str` — spec 시그니처, 상위 호환, docstring 기록 — §7.7 체크포인트 기록 후보)
 - 2026-12-27: **Phase 5 complete + 체크포인트** — QA APPROVED(P5-7 f3ec7c0, blocking 0, non-blocking 5 adjudicated: 스펙 task-ID 참조 불일치(P3-6 실파일 task_5fbed737f25d)/스펙 열거 근사(33파일 전수 스캔으로 커버)/QA 절차 투명 노트(양성 대조가 키릴 범위 결함 적발·수정)/기호 관측(P3-6/P4-6 동일 분류)/계승 한계 재확인) + PROJECT_CONTEXT §7.6 결정 14건 기록 + §1 갱신(Phase 0-5 complete) + push(f27c83e..9bd16aa 17커밋) + **CI run 52104222085 green**(backend 595 passed + 2 skipped = 총 597 보완 일치 — 로컬 symlink skip 4건 중 2건 ubuntu 실실행 통과, junction 테스트 2건은 win32 플랫폼 가드 skip(by design); frontend 76/76, ruff clean). Coordinator 독립 검증: frontend 76/76 재실행 일치, QA 보고서 오염 2건 수정 후 재스캔 0(P3-4 선례), worker 결정 6건 수락
 - 2026-12-27: **Phase 5-7 settlement** (f3ec7c0) — QA 게이트: 전 스택 커맨드 계약 8종 exit 0(593+4 / 76/76 정확 일치, skip 4건 P3-6/P4-6 동일 사유), 안전 감사 0 위반(shell=True 실사용 0·subprocess 지점 P2/P3 4파일 불변·API key 로깅 0·읽기 전용 git·코드 실행 0·네트워크 0·GitHub 쓰기 0·시크릿 0=합성 canary 2매치), 평가/Evidence 규율 0 위반(score NULL=보류 4층·Evidence 3중·prompt_version 성공 시만·append-only·컨텍스트 소스 코드 없음·availability·품질/신뢰도 분리), 완료 조건 판정(충족 4 + 오너 대기 정직 2), §12 스팟체크(행번호 16+지점·해시 5건·테스트 104·대조표 33행·+262/-0) 전부 일치, 오염 33파일 0건, 크로스-phase 일관성 0 위반(alembic 단선·RUNNING 계약·기준선 추이·frontend 무변경·diff +4,550/-3 분해)
 - 2026-12-27: **Phase 5-6 settlement** (b6572ec) — DEVELOPMENT.md §12 "LLM Adapter 및 Evaluation (Phase 5)" pure insertion(+262/-0: §12 블록 255행 + 인용 대조표 7행, 데이터 26→33행, hunk 2건), H2 12→13·H3 4→8, 인용 실측(Coordinator 스팟체크: config.py :34-39·.env.example :14-22·main.py :25/:44-50·client.py :77·execution.py :65/:135·evaluation_persistence.py :60/:117·context.py :422-423·test_llm_adapter.py :287/:355 전부 일치), pytest 593+4 독립 재실행 일치·Phase 5 104건 합산 일치(20+22+20+8+15+10+9), git diff --check 클린, 오염 0건(전체 파일+보고서+추가분), worker 결정 9건 전부 수락(H3 골격·제목 원문·대조표 행 구성·완료조건 매핑 위치·분량 편차 보고·표현 정밀화·행번호 HEAD 미기재·STATE.md 비인용·보고서 경로), 완료 조건 :147/:151 오너 대기 정직 기록(충족 주장 없음)
