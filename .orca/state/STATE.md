@@ -31,7 +31,7 @@
 
 ## Next action
 - Phase 5 체크포인트 **완료** — push(f27c83e..9bd16aa) + CI run 52104222085 green 관측·기록(8b0350b)
-- **P6-4 스펙 작성 중** — 추천 저장/오케스트레이션: services/recommendation_persistence.py + recommendation_orchestration.py, ruling(중복 명확 오류/멱등 반환/정직 skip/:169 방어/재평가 훅 없음) → spec-p6-4 저장·디스패치
+- **P6-4 워커 대기 중** (ctx_40bc01f6c71f, task_3ee7a223d010) — 추천 저장/오케스트레이션 ruling 고정: save 중복 선행 조회 ValueError(P6-1 약속) + :169 evidence 방어, orchestration 정직 skip(None, `no_evaluations` 로그) + 멱등 기존 반환 + rollback 후 원 예외 전파(신규 예외 클래스 없음) + 재평가 훅 없음(Phase 7 조합). worker_done 시 settlement → P6-5 결정 서비스 스펙(작업 4,5 — UserDecision append-only 이력, AI 추천 미덮어쓰기 :171)
 - Phase 6 Wave: P6-1(완료 f759805) → P6-2(완료 54c713f) → P6-3(추천 정책 FR-06/07 — 작업 :160-162) → P6-4(추천 저장/오케스트레이션 — 완료 조건 :169 rationale/근거 필수) → P6-5(결정 서비스 — :171 AI 추천이 사용자 결정 미덮어쓰기) → P6-6(개선 명세서 MD FR-11) → P6-7(문서 §13 + DEVELOPMENT.md §12 eval-v1/free-form 서술 갱신 + schemas.py description 예시 1줄) → P6-8(QA). model_identifier ""는 Phase 7 유지. 잔여 계승: httpx2 재평가, 프로덕션 FK PRAGMA, _utf8_executor 정리, read_failed 가시성, other_extensions 미영속화, script.py.mako, jsdom/testing-library
 - 오너 보고서 체크포인트 전달 항목: (1) 완료 조건 :147/:151 — 로컬 LLM 엔드포인트 필요(GITHUB_TOKEN과 동일 등급 오너 대기) (2) §7.3 DATA_MODEL gap(clone-job/error) + fact_key 수준 조인 정밀도 (3) GITHUB_METADATA category ruling (4) R3 missing_information_json 편차 + R2 rule-2/5 보류 검토 요청
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
