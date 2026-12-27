@@ -17,6 +17,14 @@ same 502 ``GITHUB_UNREACHABLE`` bucket per the Coordinator decision recorded
 in the P1-3 task spec. Token values never appear in responses (section 7.2
 decision 6; connector exception messages are token-free by P1-2 tests).
 
+Phase 2-3 addition: ``POST /repositories/clone`` — synchronous batch
+clone/update of the selected repositories (PROJECT_CONTEXT.md section 7.3
+decision 1). The route adds no error mapping of its own: every failure mode
+is a per-item contract code produced by ``run_clone_batch`` (partial failure
+is 200 + per-item FAILED; request-level errors are 422 via the pydantic
+``CloneRequest`` schema). See the service module docstring for the recorded
+decisions (classification order, retryable table, per-item isolation).
+
 Conventions recorded for the Coordinator (AGENTS.md rule 7):
 
 - **List ordering:** ``updated_at_remote`` DESC with NULLS LAST (the task's
@@ -41,10 +49,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.schemas.repositories import (
+    CloneRequest,
+    CloneResult,
     RepositoryListResponse,
     RepositoryOut,
     SyncSummary,
 )
+from app.application.services.repository_clone import run_clone_batch
 from app.application.services.repository_discovery import ClientFactory, run_sync
 from app.domain.repositories.models import Repository
 from app.infrastructure.database.session import get_session
@@ -172,3 +183,24 @@ def sync_repositories(
             status_code=502,
             detail={"code": _GITHUB_UNREACHABLE, "message": _INVALID_PAYLOAD_MESSAGE},
         ) from exc
+
+
+@router.post("/repositories/clone", response_model=CloneResult)
+def clone_repositories(
+    request: Request,
+    session: SessionDep,
+    payload: CloneRequest,
+) -> CloneResult:
+    """Clone or update the selected repositories synchronously and return
+    per-item results (section 7.3 decision 1: request-scoped batch, no queue).
+
+    Partial failure is 200 with per-item ``FAILED`` entries; unknown ids are
+    per-item ``NOT_FOUND`` (no request-level 404). Request-level errors
+    (empty array, more than 100 ids, malformed uuid) are 422 via the pydantic
+    ``CloneRequest`` schema. The git work runs through the P2-1 primitives
+    (token-safe env injection, output scrubbing, explicit timeouts); every
+    failure mode is a per-item contract code — see the service module for the
+    recorded decisions.
+    """
+    settings = request.app.state.settings
+    return run_clone_batch(session, settings, payload.repository_ids)

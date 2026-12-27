@@ -17,6 +17,11 @@ Covers the P1-3 acceptance criteria against the fixed wire contract
   ``full_name`` ASC tie-break) and the DI wiring (``get_session`` from
   ``app.state``), CORS dev origins, and token non-exposure in responses.
 
+Phase 2-3 additions (``POST /repositories/clone``, pinned contract mirrored
+from the P2-2 frontend module — see the clone section below): exact contract
+shape, 1-100/uuid request validation (422), per-item NOT_FOUND and
+blank-token AUTH_FAILED pre-checks, and partial-failure counts.
+
 Task constraints: no real GitHub API calls — every sync test injects a fake
 client through the ``get_github_client_factory`` dependency override; the
 empty-token case uses the fake with the connector's exact not-configured
@@ -30,7 +35,7 @@ settings never carry the real ``.env`` token into the app.
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -40,6 +45,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.routes.repositories import get_github_client_factory
+from app.application.services import repository_clone
 from app.application.services.repository_upsert import upsert_repository
 from app.core.config import Settings
 from app.domain.repositories.models import Repository
@@ -49,6 +55,7 @@ from app.infrastructure.database.session import (
     build_session_factory,
     get_session,
 )
+from app.infrastructure.git import GitResult
 from app.infrastructure.github.client import (
     GitHubAuthError,
     GitHubConnectionError,
@@ -555,3 +562,210 @@ def test_cors_preflight_for_sync_post(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
     assert "POST" in response.headers["access-control-allow-methods"]
+
+
+# --- POST /repositories/clone (Phase 2-3) ------------------------------------
+#
+# The clone contract is pinned identically in the P2-2 frontend module and the
+# P2-3 backend spec (PROJECT_CONTEXT.md section 7.3): 1-100 ids per request,
+# 200 + per-item results (partial failure is not a request error), per-item
+# NOT_FOUND for unknown ids, 422 for request-level errors. These tests inject
+# a fake git runner through the service module (no real git subprocess, no
+# network); the pre-check paths additionally assert zero git calls. The
+# workspace stays inside tmp_path (never the repo-root ``./workspace``).
+
+
+class FakeGitRunner:
+    """Fake git runner for clone API tests: records calls, returns success.
+
+    Keeps the API-layer tests free of real git subprocesses; ``calls`` also
+    proves the pre-check paths (unknown id, blank-token AUTH_FAILED) never
+    reach git.
+    """
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[list[str], dict[str, object]]] = []
+
+    def __call__(self, args: list[str], **kwargs: object) -> GitResult:
+        self.calls.append((list(args), kwargs))
+        return GitResult(exit_code=0, stdout="", stderr="")
+
+
+def _seed_clone_row(
+    session: Session,
+    *,
+    full_name: str = "octocat/hello-world",
+    visibility: str = "PUBLIC",
+    default_branch: str | None = "main",
+    external_id: str = "900001",
+) -> Repository:
+    """Seed a repository row for clone API tests (direct model construction —
+    the clone service persists ``local_path`` itself)."""
+    row = Repository(
+        provider="GITHUB",
+        external_id=external_id,
+        full_name=full_name,
+        name=full_name.split("/")[-1],
+        visibility=visibility,
+        html_url=f"https://github.com/{full_name}",
+        clone_url=f"https://github.com/{full_name}.git",
+        default_branch=default_branch,
+    )
+    session.add(row)
+    session.commit()
+    return row
+
+
+def _clone_settings(tmp_path: Path, *, github_token: str = "") -> Settings:
+    """Hermetic settings for clone tests: the workspace stays inside tmp_path
+    (never the repo-root ``./workspace``) and the token is synthetic."""
+    return Settings(
+        database_url="sqlite://",
+        github_token=github_token,
+        repository_workspace=str(tmp_path / "clone-workspace"),
+    )
+
+
+def test_clone_contract_shape_succeeded_item(
+    tmp_path: Path,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Pinned contract shape (P2-2/P2-3): exact field names, nesting, counts.
+    with session_factory() as session:
+        row = _seed_clone_row(session)
+        repo_id = str(row.id)
+    application = _build_app(session_factory, _clone_settings(tmp_path))
+    fake = FakeGitRunner()
+    monkeypatch.setattr(repository_clone, "run_git", fake)
+
+    client = TestClient(application)
+    response = client.post("/repositories/clone", json={"repository_ids": [repo_id]})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"results", "succeeded", "failed"}
+    assert body["succeeded"] == 1
+    assert body["failed"] == 0
+    assert len(body["results"]) == 1
+    item = body["results"][0]
+    assert set(item) == {"repository_id", "status", "operation", "local_path", "error"}
+    assert item["repository_id"] == repo_id
+    assert item["status"] == "SUCCEEDED"
+    assert item["operation"] == "clone"
+    assert item["local_path"] == "octocat/hello-world"
+    assert item["error"] is None
+
+
+def test_clone_over_100_ids_returns_422(client: TestClient) -> None:
+    # Section 7.3 decision 1: 1-100 ids per request — pydantic max_length.
+    response = client.post(
+        "/repositories/clone",
+        json={"repository_ids": [str(uuid4()) for _ in range(101)]},
+    )
+
+    assert response.status_code == 422
+
+
+def test_clone_empty_array_returns_422(client: TestClient) -> None:
+    response = client.post("/repositories/clone", json={"repository_ids": []})
+
+    assert response.status_code == 422
+
+
+def test_clone_invalid_uuid_returns_422(client: TestClient) -> None:
+    response = client.post(
+        "/repositories/clone", json={"repository_ids": ["not-a-uuid"]}
+    )
+
+    assert response.status_code == 422
+
+
+def test_clone_unknown_id_is_per_item_not_found(
+    tmp_path: Path,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Batch semantics: unknown ids are per-item FAILED/NOT_FOUND — no
+    # request-level 404; the pre-check never reaches git.
+    application = _build_app(session_factory, _clone_settings(tmp_path))
+    fake = FakeGitRunner()
+    monkeypatch.setattr(repository_clone, "run_git", fake)
+
+    with TestClient(application) as client:
+        response = client.post(
+            "/repositories/clone", json={"repository_ids": [str(uuid4())]}
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["succeeded"] == 0
+    assert body["failed"] == 1
+    item = body["results"][0]
+    assert item["status"] == "FAILED"
+    assert item["operation"] == "clone"
+    assert item["local_path"] is None
+    assert item["error"]["code"] == "NOT_FOUND"
+    assert item["error"]["retryable"] is False
+    assert fake.calls == []  # zero subprocess calls
+
+
+def test_clone_private_blank_token_is_per_item_auth_failed(
+    tmp_path: Path,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Section 7.3 decision 4: PRIVATE + blank token -> per-item AUTH_FAILED
+    # pre-check without any subprocess (P1-2 not-configured message).
+    with session_factory() as session:
+        row = _seed_clone_row(session, visibility="PRIVATE")
+        repo_id = str(row.id)
+    application = _build_app(session_factory, _clone_settings(tmp_path))
+    fake = FakeGitRunner()
+    monkeypatch.setattr(repository_clone, "run_git", fake)
+
+    with TestClient(application) as client:
+        response = client.post(
+            "/repositories/clone", json={"repository_ids": [repo_id]}
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["failed"] == 1
+    item = body["results"][0]
+    assert item["error"]["code"] == "AUTH_FAILED"
+    assert item["error"]["message"] == "GITHUB_TOKEN is not configured"
+    assert item["error"]["retryable"] is True
+    assert fake.calls == []  # zero subprocess calls
+
+
+def test_clone_partial_failure_mixed_counts(
+    tmp_path: Path,
+    session_factory: sessionmaker[Session],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Partial failure is 200: one repository clones (fake git success) and
+    # one unknown id reports NOT_FOUND — counts 1/1, request order kept.
+    with session_factory() as session:
+        row = _seed_clone_row(session)
+        repo_id = str(row.id)
+    application = _build_app(session_factory, _clone_settings(tmp_path))
+    fake = FakeGitRunner()
+    monkeypatch.setattr(repository_clone, "run_git", fake)
+
+    unknown = str(uuid4())
+    with TestClient(application) as client:
+        response = client.post(
+            "/repositories/clone", json={"repository_ids": [repo_id, unknown]}
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["succeeded"] == 1
+    assert body["failed"] == 1
+    first, second = body["results"]
+    assert first["status"] == "SUCCEEDED"
+    assert first["operation"] == "clone"
+    assert first["local_path"] == "octocat/hello-world"
+    assert second["status"] == "FAILED"
+    assert second["error"]["code"] == "NOT_FOUND"

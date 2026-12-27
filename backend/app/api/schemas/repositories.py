@@ -17,6 +17,20 @@ empty list: {"items": [], "count": 0}
 
 POST /repositories/sync
 200 -> {"fetched": <int>, "created": <int>, "updated": <int>, "unchanged": <int>}
+
+POST /repositories/clone  (Phase 2-3 — contract pinned identically in the
+P2-2 frontend and P2-3 backend specs; PROJECT_CONTEXT.md section 7.3)
+body: {"repository_ids": ["<uuid>", ...]}  — 1-100 ids per request
+200 -> {"results": [CloneItemResult], "succeeded": <int>, "failed": <int>}
+CloneItemResult: repository_id(string/uuid), status("SUCCEEDED"|"FAILED"),
+operation("clone"|"update"), local_path(string|null),
+error(null | {"code": CloneErrorCode, "message": string, "retryable": bool})
+CloneErrorCode: NOT_FOUND | AUTH_FAILED | GIT_NOT_FOUND | TIMEOUT | NETWORK |
+PATH_CONFLICT | DIRECTORY_NOT_EMPTY | MERGE_DIVERGED | INVALID_NAME | UNKNOWN
+- Partial failure is 200 + per-item FAILED (no request-level 404); request
+  errors (empty array, >100 ids, invalid uuid) are 422 via pydantic.
+- local_path is the workspace-relative POSIX "owner/name" and is set on
+  success only; failed items always carry null.
 ```
 
 Serialization decisions recorded in the Phase 1-3 implementer report:
@@ -32,12 +46,34 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # Contract visibility values (DATA_MODEL: PUBLIC / PRIVATE). ``Literal`` keeps
 # the API schema independent of the connector enum (no api -> infrastructure
 # import; ARCHITECTURE.md section 4).
 VisibilityLiteral = Literal["PUBLIC", "PRIVATE"]
+
+# Clone contract literals (PROJECT_CONTEXT.md section 7.3 error enum — pinned
+# identically in the P2-2 frontend module and the P2-3 backend spec).
+CloneErrorCodeLiteral = Literal[
+    "NOT_FOUND",
+    "AUTH_FAILED",
+    "GIT_NOT_FOUND",
+    "TIMEOUT",
+    "NETWORK",
+    "PATH_CONFLICT",
+    "DIRECTORY_NOT_EMPTY",
+    "MERGE_DIVERGED",
+    "INVALID_NAME",
+    "UNKNOWN",
+]
+CloneOperationLiteral = Literal["clone", "update"]
+CloneStatusLiteral = Literal["SUCCEEDED", "FAILED"]
+
+# Request-level batch bounds (section 7.3 decision 1: 1-100 ids per request).
+# Enforced by pydantic so violations surface as FastAPI's standard 422.
+_CLONE_MIN_IDS = 1
+_CLONE_MAX_IDS = 100
 
 
 class RepositoryOut(BaseModel):
@@ -81,3 +117,62 @@ class SyncSummary(BaseModel):
     created: int
     updated: int
     unchanged: int
+
+
+class CloneRequest(BaseModel):
+    """``POST /repositories/clone`` request body: 1-100 repository ids.
+
+    ``repository_ids`` are typed ``UUID`` and length-constrained (pydantic
+    ``min_length``/``max_length``), so an empty array, more than 100 ids, or a
+    malformed uuid all fail with FastAPI's standard 422 before the service
+    runs (section 7.3 decision 1; the task-pinned "pydantic max_length"
+    behavior).
+    """
+
+    repository_ids: list[UUID] = Field(
+        min_length=_CLONE_MIN_IDS, max_length=_CLONE_MAX_IDS
+    )
+
+
+class CloneItemError(BaseModel):
+    """Per-item clone error (section 7.3 decisions 1 and 8).
+
+    ``retryable`` drives the row-level retry badge: ``true`` for
+    ``NETWORK``/``TIMEOUT``/``AUTH_FAILED``, ``false`` for the rest of the
+    enum. ``message`` is a summary of the runner-scrubbed git output (or a
+    fixed guidance message) — never the full raw output, never a token.
+    """
+
+    code: CloneErrorCodeLiteral
+    message: str
+    retryable: bool
+
+
+class CloneItemResult(BaseModel):
+    """One clone/update outcome per requested repository id.
+
+    ``local_path`` is the workspace-relative POSIX ``owner/name`` (section 7.3
+    decision 6) and is set on success only; failed items always carry ``null``
+    regardless of any previously stored value. ``operation`` is the operation
+    the item was routed to (``clone`` or ``update``); items that failed before
+    routing could be decided carry ``"clone"``, the default intent.
+    """
+
+    repository_id: UUID
+    status: CloneStatusLiteral
+    operation: CloneOperationLiteral
+    local_path: str | None
+    error: CloneItemError | None
+
+
+class CloneResult(BaseModel):
+    """``POST /repositories/clone`` 200 body: per-item results plus counts.
+
+    Partial failure is 200 with per-item ``FAILED`` entries — the request
+    succeeded even when individual repositories did not (section 7.3
+    decision 1; batch semantics pinned in PROJECT_CONTEXT.md section 7.3).
+    """
+
+    results: list[CloneItemResult]
+    succeeded: int
+    failed: int
