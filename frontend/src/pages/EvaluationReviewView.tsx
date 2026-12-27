@@ -43,9 +43,11 @@ import type {
   EvaluationOut,
   RecommendationOut,
 } from '../api/evaluation.ts'
+import type { RunStatus } from '../api/analysis.ts'
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews.tsx'
 import { formatDate } from './repositoriesHelpers.ts'
 import { decisionHistoryHref } from './decisionHistoryHelpers.ts'
+import { runStatusBadge } from './detailHelpers.ts'
 import {
   confidenceBadge,
   describeSpecError,
@@ -64,6 +66,15 @@ export interface EvaluationReviewViewProps {
    * failed (the link hides — silent degradation, no error UI).
    */
   repositoryId: string | null
+  /**
+   * Run status for the header badge (P7-8, R-Y4) — `runDetail.data?.status`
+   * from the SAME run-detail join (no new query). Null/absent while the
+   * join is pending or failed: the badge hides (honest null — an unknown
+   * status is not rendered as any status). Context for the evaluation
+   * surface: a FAILED/PENDING run's empty evaluations read as an explainable
+   * state, not a mystery.
+   */
+  runStatus?: RunStatus | null
   /** Evaluations query in flight (no data yet). */
   isLoading: boolean
   /** Evaluations query error (null when none). */
@@ -253,7 +264,9 @@ function RecommendationPanel({
         {specMarkdown !== null && (
           <div className="mt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-medium text-gray-500">개선 명세서 (FR-11 원문)</h4>
+              {/* R-Y6 (P7-8 usability audit): h3 — the heading under the
+                  추천 h2 must not skip a level (former h4 skipped h3). */}
+              <h3 className="text-xs font-medium text-gray-500">개선 명세서 (FR-11 원문)</h3>
               <button
                 type="button"
                 onClick={onCopySpec}
@@ -291,6 +304,7 @@ function RecommendationPanel({
 export function EvaluationReviewView({
   runId,
   repositoryId,
+  runStatus = null,
   isLoading,
   error,
   evaluations,
@@ -306,12 +320,23 @@ export function EvaluationReviewView({
   onGenerateSpec,
   onCopySpec,
 }: EvaluationReviewViewProps) {
+  // P7-8 (R-Y4): the header status badge reuses the Detail hub's
+  // runStatusBadge (5-status wire vocabulary); an unresolved join (null)
+  // hides the badge — honest null, never an invented status.
+  const statusBadge = runStatus !== null ? runStatusBadge(runStatus) : null
   return (
     <main className="mx-auto max-w-4xl p-8">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Evaluation Review</h1>
         <p className="mt-1 break-all text-sm text-gray-600">
           분석 run {runId} — 평가 항목과 추천의 검토 표면.
+          {statusBadge !== null && (
+            <span
+              className={`ml-2 inline-block rounded px-2 py-0.5 text-xs font-medium align-middle ${statusBadge.styles}`}
+            >
+              {statusBadge.label}
+            </span>
+          )}
         </p>
         {/* R-X3 cross-navigation (Flow A :43 연속 액션): the run-detail join
             resolves the repository for the Decision History link — shown

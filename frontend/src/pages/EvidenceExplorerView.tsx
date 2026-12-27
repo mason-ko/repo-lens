@@ -1,5 +1,6 @@
 /**
- * Presentational evidence explorer view (Phase 7-6, ruling R-E3/R-E4).
+ * Presentational evidence explorer view (Phase 7-6, ruling R-E3/R-E4;
+ * Phase 7-8 filter/pagination extension, ruling R-Y1/R-Y2).
  *
  * The evidence ledger's read surface for one analysis run: category /
  * source_type / validity badges (wire vocabulary), source_path (mono),
@@ -12,10 +13,27 @@
  * deterministic 200 outcome server-side, so only request-level failures
  * take the alert path).
  *
+ * Filter (P7-8, R-Y1): server-side category/source_type selects (the
+ * page owns the state — controlled props). The "전체" default means the
+ * parameter is omitted (the defined-parameters-only serialization
+ * discipline); there is NO client-side row filtering — `count` must stay
+ * the server aggregate the filters produced (an honest count reflects
+ * the filter). Labels are the wire parameter names (the screen's
+ * wire-vocabulary discipline); the option vocabularies are the verbatim
+ * wire tokens (EVIDENCE_CATEGORY_OPTIONS/EVIDENCE_SOURCE_TYPE_OPTIONS).
+ *
+ * Pagination (P7-8, R-Y2): prev/next controls with the honest range
+ * display (`offset+1`–`offset+items.length` of `count` — `count` is the
+ * pre-pagination match total). The page size is fixed (EVIDENCE_PAGE_SIZE
+ * mirrors the backend default limit; no selector). An empty item page
+ * keeps the existing empty state and hides the controls (worker choice —
+ * the boundary logic makes offset-past-end unreachable through the UI).
+ *
  * Highlight (R-E4): the `?evidence={id}` parameter marks the matching row
  * (ring + "인용됨" badge) with a one-line notice; a parameter that matches
  * nothing renders an honest not-found note (page limit / other run
- * possible — no negative assertion). No parameter renders the plain list.
+ * possible — no negative assertion; the note wording is unchanged by the
+ * pagination addition). No parameter renders the plain list.
  *
  * Safety: observation/excerpt are repository content — untrusted data
  * rendered as plain React text only (`dangerouslySetInnerHTML` forbidden,
@@ -24,13 +42,18 @@
  */
 import type { ReactNode } from 'react'
 import type {
+  EvidenceCategory,
   EvidenceListResponse,
   EvidenceOut,
+  EvidenceSourceType,
   EvidenceValidateResponse,
 } from '../api/evidence.ts'
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews.tsx'
 import { formatDate } from './repositoriesHelpers.ts'
 import {
+  EVIDENCE_CATEGORY_OPTIONS,
+  EVIDENCE_PAGE_SIZE,
+  EVIDENCE_SOURCE_TYPE_OPTIONS,
   categoryBadge,
   formatLocatorJson,
   formatValidateSummary,
@@ -62,6 +85,20 @@ export interface EvidenceExplorerViewProps {
   validateFailure: unknown
   /** Fire the validate re-check for one evidence row. */
   onValidate: (evidenceId: string) => void
+  /** Active category filter (null = 전체 — the parameter omitted). */
+  filterCategory: EvidenceCategory | null
+  /** Active source_type filter (null = 전체 — the parameter omitted). */
+  filterSourceType: EvidenceSourceType | null
+  /** Change the category filter (the page resets the offset with it). */
+  onFilterCategoryChange: (category: EvidenceCategory | null) => void
+  /** Change the source_type filter (the page resets the offset with it). */
+  onFilterSourceTypeChange: (sourceType: EvidenceSourceType | null) => void
+  /** Current pagination offset (page-owned state; 0 = first page). */
+  offset: number
+  /** Step one page back (the page clamps at 0). */
+  onPrevPage: () => void
+  /** Step one page forward (disabled at the count boundary). */
+  onNextPage: () => void
 }
 
 function FieldRow({ label, children }: { label: string; children: ReactNode }) {
@@ -69,6 +106,129 @@ function FieldRow({ label, children }: { label: string; children: ReactNode }) {
     <div className="flex items-start gap-3">
       <dt className="w-32 shrink-0 font-mono text-xs text-gray-500">{label}</dt>
       <dd className="min-w-0 flex-1 text-sm text-gray-700">{children}</dd>
+    </div>
+  )
+}
+
+/**
+ * The server-side filter bar (P7-8, R-Y1): category / source_type selects
+ * with the "전체" (all) default — selecting 전체 omits the request
+ * parameter (the page maps null → undefined). Labels are the wire
+ * parameter names with explicit label/htmlFor association (the
+ * DecisionHistoryView form convention; R-Y6 label-association check).
+ * Controlled props — the page owns the filter state and resets the
+ * pagination offset on every change (R-Y1.4/R-Y2).
+ */
+function FilterBar({
+  filterCategory,
+  filterSourceType,
+  onFilterCategoryChange,
+  onFilterSourceTypeChange,
+}: {
+  filterCategory: EvidenceCategory | null
+  filterSourceType: EvidenceSourceType | null
+  onFilterCategoryChange: (category: EvidenceCategory | null) => void
+  onFilterSourceTypeChange: (sourceType: EvidenceSourceType | null) => void
+}) {
+  const selectClass = 'rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900'
+  const labelClass = 'font-mono text-xs text-gray-500'
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-4">
+      <div className="flex items-center gap-2">
+        <label htmlFor="evidence-filter-category" className={labelClass}>
+          category
+        </label>
+        <select
+          id="evidence-filter-category"
+          value={filterCategory ?? ''}
+          onChange={(event) =>
+            onFilterCategoryChange(
+              event.target.value === '' ? null : (event.target.value as EvidenceCategory),
+            )
+          }
+          className={selectClass}
+        >
+          <option value="">전체</option>
+          {EVIDENCE_CATEGORY_OPTIONS.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex items-center gap-2">
+        <label htmlFor="evidence-filter-source-type" className={labelClass}>
+          source_type
+        </label>
+        <select
+          id="evidence-filter-source-type"
+          value={filterSourceType ?? ''}
+          onChange={(event) =>
+            onFilterSourceTypeChange(
+              event.target.value === '' ? null : (event.target.value as EvidenceSourceType),
+            )
+          }
+          className={selectClass}
+        >
+          <option value="">전체</option>
+          {EVIDENCE_SOURCE_TYPE_OPTIONS.map((sourceType) => (
+            <option key={sourceType} value={sourceType}>
+              {sourceType}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The pagination controls (P7-8, R-Y2): prev/next stepping one page
+ * (EVIDENCE_PAGE_SIZE — the backend default limit mirror, no selector)
+ * with the honest range display. The range uses `count` (the
+ * pre-pagination match total) — `전체 {count}건 중 {offset+1}–
+ * {offset+items.length} 표시` never claims more rows than the server
+ * reported. Boundary discipline: prev is disabled at offset 0, next at
+ * `offset + limit >= count` (the last page). Rendered only when the item
+ * page is non-empty (an empty page keeps the empty state — the boundary
+ * logic makes offset-past-end unreachable through the UI).
+ */
+function PaginationControls({
+  count,
+  itemCount,
+  offset,
+  onPrevPage,
+  onNextPage,
+}: {
+  count: number
+  itemCount: number
+  offset: number
+  onPrevPage: () => void
+  onNextPage: () => void
+}) {
+  const buttonClass =
+    'rounded border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50'
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={onPrevPage}
+        disabled={offset === 0}
+        className={buttonClass}
+      >
+        이전 페이지
+      </button>
+      <span className="text-sm text-gray-500">
+        전체 {count}건 중 {offset + 1}–{offset + itemCount} 표시
+      </span>
+      <button
+        type="button"
+        onClick={onNextPage}
+        disabled={offset + EVIDENCE_PAGE_SIZE >= count}
+        className={buttonClass}
+      >
+        다음 페이지
+      </button>
     </div>
   )
 }
@@ -168,6 +328,13 @@ export function EvidenceExplorerView({
   validateResult,
   validateFailure,
   onValidate,
+  filterCategory,
+  filterSourceType,
+  onFilterCategoryChange,
+  onFilterSourceTypeChange,
+  offset,
+  onPrevPage,
+  onNextPage,
 }: EvidenceExplorerViewProps) {
   const highlighted =
     highlightEvidenceId !== null && evidence !== null
@@ -187,6 +354,16 @@ export function EvidenceExplorerView({
 
       <section className="mt-6">
         <h2 className="text-lg font-semibold">Evidence 목록</h2>
+
+        {/* P7-8 (R-Y1): server-side filters — chrome in every state (the
+            DecisionHistory form convention); changing a filter re-keys the
+            query and resets the offset (page-owned). */}
+        <FilterBar
+          filterCategory={filterCategory}
+          filterSourceType={filterSourceType}
+          onFilterCategoryChange={onFilterCategoryChange}
+          onFilterSourceTypeChange={onFilterSourceTypeChange}
+        />
 
         {validateResult !== null && (
           <p role="status" className="mt-2 break-all text-sm text-gray-600">
@@ -234,6 +411,13 @@ export function EvidenceExplorerView({
                 onValidate={onValidate}
               />
             ))}
+            <PaginationControls
+              count={evidence.count}
+              itemCount={evidence.items.length}
+              offset={offset}
+              onPrevPage={onPrevPage}
+              onNextPage={onNextPage}
+            />
           </>
         ) : evidence !== null ? (
           <EmptyState message="이 run의 Evidence 없음 — run 상태와 수집 사실은 Detail 허브에서 확인하세요." />

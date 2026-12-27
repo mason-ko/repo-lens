@@ -61,6 +61,54 @@ describe('evidence read factory (R-E5 key design)', () => {
   })
 })
 
+describe('evidenceQueryOptions filter/pagination surface (P7-8 R-Y1.3/R-Y2)', () => {
+  it('serializes defined filter parameters verbatim into the URL', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(200, { items: [], count: 0 }))
+    const client = makeClient()
+    const observer = new QueryObserver(
+      client,
+      evidenceQueryOptions(RUN_ID, { category: 'manifest', source_type: 'MANIFEST' }),
+    )
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+    const call = fetchMock.mock.calls[0] as [string]
+    expect(call[0]).toBe(
+      `${apiBaseUrl}/analysis-runs/${RUN_ID}/evidence?category=manifest&source_type=MANIFEST`,
+    )
+    unsubscribe()
+  })
+
+  it('serializes the offset (pagination) into the URL and the 4th key element', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(200, { items: [], count: 0 }))
+    const client = makeClient()
+    const options = evidenceQueryOptions(RUN_ID, { offset: 100 })
+    expect(options.queryKey).toEqual(['analysis-runs', RUN_ID, 'evidence', { offset: 100 }])
+    const observer = new QueryObserver(client, options)
+    const unsubscribe = observer.subscribe(() => {})
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+    const call = fetchMock.mock.calls[0] as [string]
+    expect(call[0]).toBe(`${apiBaseUrl}/analysis-runs/${RUN_ID}/evidence?offset=100`)
+    unsubscribe()
+  })
+
+  it('normalizes the 4th key element: defined parameters only, fixed key order', () => {
+    // The caller's literal order must not affect the cache identity — the
+    // serializer fixes the order (category → source_type → offset → limit)
+    // and omits undefined parameters (the defined-only discipline).
+    const options = evidenceQueryOptions(RUN_ID, { offset: 200, category: 'git' })
+    const keyParams = (options.queryKey as readonly unknown[])[3] as Record<string, unknown>
+    expect(Object.keys(keyParams)).toEqual(['category', 'offset'])
+    expect(keyParams).toEqual({ category: 'git', offset: 200 })
+    // Undefined parameters are absent — not `undefined`-valued keys.
+    expect('source_type' in keyParams).toBe(false)
+    expect('limit' in keyParams).toBe(false)
+  })
+})
+
 describe('validateMutationOptions (POST /evidence/{id}/validate)', () => {
   it('returns the outcome and invalidates the evidence list (the transition is reflected)', async () => {
     const outcome = makeEvidenceValidateResult({
@@ -135,5 +183,37 @@ describe('validateMutationOptions (POST /evidence/{id}/validate)', () => {
 
     expect(result.validity_status).toBe('VALID')
     expect(result.reason).toBe('re-check not possible: no source path recorded')
+  })
+
+  it('invalidation covers the filtered (4-element) keys — the 3-element prefix match (R-Y1.3)', async () => {
+    // P7-8: the observed query is the filtered variant (4th key element);
+    // the mutation's invalidation stays the unmodified 3-element key —
+    // react-query's non-exact prefix match must still refetch it.
+    let listCalls = 0
+    stubFetch((_url, init) => {
+      if (init?.method === 'POST') return jsonResponse(200, makeEvidenceValidateResult())
+      listCalls += 1
+      return jsonResponse(200, { items: [makeEvidence()], count: 1 })
+    })
+    const client = makeClient()
+    const queryObserver = new QueryObserver(
+      client,
+      evidenceQueryOptions(RUN_ID, { category: 'manifest', offset: 100 }),
+    )
+    const unsubscribeQuery = queryObserver.subscribe(() => {})
+    await vi.waitFor(() => {
+      expect(listCalls).toBe(1)
+    })
+
+    const mutationObserver = new MutationObserver(
+      client,
+      validateMutationOptions(RUN_ID, client),
+    )
+    await mutationObserver.mutate(EVIDENCE_ID)
+
+    await vi.waitFor(() => {
+      expect(listCalls).toBe(2)
+    })
+    unsubscribeQuery()
   })
 })

@@ -179,11 +179,12 @@ export function DecisionHistoryView({
             )}
             <table className="mt-4 w-full text-left text-sm">
               <thead>
+                {/* R-Y6 (P7-8 usability audit): `scope="col"` — table semantics. */}
                 <tr className="border-b border-gray-200 text-gray-500">
-                  <th className="pb-2 pr-4 font-medium">결정일</th>
-                  <th className="pb-2 pr-4 font-medium">최종 분류</th>
-                  <th className="pb-2 pr-4 font-medium">출처</th>
-                  <th className="pb-2 font-medium">사유</th>
+                  <th scope="col" className="pb-2 pr-4 font-medium">결정일</th>
+                  <th scope="col" className="pb-2 pr-4 font-medium">최종 분류</th>
+                  <th scope="col" className="pb-2 pr-4 font-medium">출처</th>
+                  <th scope="col" className="pb-2 font-medium">사유</th>
                 </tr>
               </thead>
               <tbody>

@@ -78,6 +78,9 @@ function EvaluationReviewPage() {
     <EvaluationReviewView
       runId={runId}
       repositoryId={runDetail.data?.repository_id ?? null}
+      // P7-8 (R-Y4): the header status badge reuses the SAME run-detail
+      // join (no new query); pending/failed → honest null (badge hides).
+      runStatus={runDetail.data?.status ?? null}
       isLoading={evaluations.isPending}
       error={evaluations.error}
       evaluations={evaluations.data ?? null}

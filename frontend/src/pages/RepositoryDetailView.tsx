@@ -173,12 +173,13 @@ function RunsTable({
   return (
     <table className="mt-4 w-full text-left text-sm">
       <thead>
+        {/* R-Y6 (P7-8 usability audit): `scope="col"` — table semantics. */}
         <tr className="border-b border-gray-200 text-gray-500">
-          <th className="pb-2 pr-4 font-medium">상태</th>
-          <th className="pb-2 pr-4 font-medium">시작</th>
-          <th className="pb-2 pr-4 font-medium">커밋</th>
-          <th className="pb-2 pr-4 font-medium">오류 요약</th>
-          <th className="pb-2 font-medium">작업</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">상태</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">시작</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">커밋</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">오류 요약</th>
+          <th scope="col" className="pb-2 font-medium">작업</th>
         </tr>
       </thead>
       <tbody>
@@ -233,13 +234,14 @@ function FactsTable({ facts }: { facts: RunFactListResponse }) {
   return (
     <table className="mt-3 w-full text-left text-sm">
       <thead>
+        {/* R-Y6 (P7-8 usability audit): `scope="col"` — table semantics. */}
         <tr className="border-b border-gray-200 text-gray-500">
-          <th className="pb-2 pr-4 font-medium">카테고리</th>
-          <th className="pb-2 pr-4 font-medium">사실 키</th>
-          <th className="pb-2 pr-4 font-medium">상태</th>
-          <th className="pb-2 pr-4 font-medium">값</th>
-          <th className="pb-2 pr-4 font-medium">출처</th>
-          <th className="pb-2 font-medium">수집</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">카테고리</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">사실 키</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">상태</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">값</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">출처</th>
+          <th scope="col" className="pb-2 font-medium">수집</th>
         </tr>
       </thead>
       <tbody>

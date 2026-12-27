@@ -8,6 +8,9 @@
 import { describe, expect, it } from 'vitest'
 import { makeEvidenceValidateResult } from '../test/fixtures.ts'
 import {
+  EVIDENCE_CATEGORY_OPTIONS,
+  EVIDENCE_PAGE_SIZE,
+  EVIDENCE_SOURCE_TYPE_OPTIONS,
   categoryBadge,
   formatLocatorJson,
   formatValidateSummary,
@@ -87,5 +90,40 @@ describe('truncateContentHash (mono 절취 표시)', () => {
     expect(truncateContentHash('abc123')).toBe('abc123')
     expect(truncateContentHash('123456789012')).toBe('123456789012')
     expect(truncateContentHash('1234567890123')).toBe('123456789012…')
+  })
+})
+
+describe('filter option vocabularies (P7-8 R-Y1)', () => {
+  it('pins the 9 category options — wire order, verbatim tokens, full membership', () => {
+    expect(EVIDENCE_CATEGORY_OPTIONS).toHaveLength(9)
+    expect(EVIDENCE_CATEGORY_OPTIONS).toEqual([
+      'structure',
+      'languages',
+      'manifest',
+      'dependencies',
+      'documentation',
+      'testing',
+      'ci',
+      'git',
+      'size',
+    ])
+  })
+
+  it('pins the 5 source-type options — wire order, verbatim tokens, full membership', () => {
+    expect(EVIDENCE_SOURCE_TYPE_OPTIONS).toHaveLength(5)
+    expect(EVIDENCE_SOURCE_TYPE_OPTIONS).toEqual([
+      'GITHUB_METADATA',
+      'GIT_HISTORY',
+      'FILE',
+      'MANIFEST',
+      'STATIC_ANALYSIS',
+    ])
+  })
+
+  it('pins the page size to the backend default limit (100 — R-Y2)', () => {
+    // The evidence contract :13 default — the client mirror used for the
+    // prev/next step and the offset+limit>=count boundary (the page never
+    // sends `limit`).
+    expect(EVIDENCE_PAGE_SIZE).toBe(100)
   })
 })

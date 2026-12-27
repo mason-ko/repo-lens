@@ -1,5 +1,6 @@
 /**
- * Pure helpers for the Evidence Explorer screen (Phase 7-6, ruling R-E3).
+ * Pure helpers for the Evidence Explorer screen (Phase 7-6, ruling R-E3;
+ * Phase 7-8 filter/pagination extension, ruling R-Y1/R-Y2).
  *
  * Badges use the wire vocabulary as the label (passthrough — the
  * detailHelpers convention); the validity badge carries the 7.5 decision 7
@@ -8,8 +9,63 @@
  * evidence_id + validity_status + reason verbatim — the reason is
  * fixed-vocabulary text, never repository content). Kept separate from the
  * view for DOM-free unit testing (convention).
+ *
+ * P7-8 (R-Y1/R-Y2): the filter select option vocabularies mirror the
+ * request-side Literal unions verbatim in wire order (the
+ * FINAL_CATEGORY_OPTIONS precedent), and the page size mirrors the
+ * backend's default limit (evidence contract :13 — the page never sends
+ * `limit`, so the constant is the client-side mirror of that default).
  */
-import type { EvidenceSourceType, EvidenceValidateResponse, EvidenceValidityStatus } from '../api/evidence.ts'
+import type {
+  EvidenceCategory,
+  EvidenceSourceType,
+  EvidenceValidateResponse,
+  EvidenceValidityStatus,
+} from '../api/evidence.ts'
+
+/**
+ * The 9-value evidence category vocabulary in wire order (the
+ * `EvidenceCategory` request-filter union — mirrors the backend
+ * `EvidenceCategoryLiteral` / the shared 9 fact categories, 7.5 decision
+ * 3). The filter select offers exactly these tokens verbatim plus the
+ * "전체" (all) default — every option is a valid request value (the
+ * FINAL_CATEGORY_OPTIONS precedent: no placeholder value).
+ */
+export const EVIDENCE_CATEGORY_OPTIONS: readonly EvidenceCategory[] = [
+  'structure',
+  'languages',
+  'manifest',
+  'dependencies',
+  'documentation',
+  'testing',
+  'ci',
+  'git',
+  'size',
+]
+
+/**
+ * The 5-value evidence source-type vocabulary in wire order (the
+ * `EvidenceSourceType` union — mirrors the backend `EVIDENCE_SOURCE_TYPES`
+ * constant, DATA_MODEL :76). Same discipline as the category options:
+ * verbatim wire tokens + the "전체" default.
+ */
+export const EVIDENCE_SOURCE_TYPE_OPTIONS: readonly EvidenceSourceType[] = [
+  'GITHUB_METADATA',
+  'GIT_HISTORY',
+  'FILE',
+  'MANIFEST',
+  'STATIC_ANALYSIS',
+]
+
+/**
+ * The evidence page size (R-Y2): the backend's default `limit` (the
+ * evidence contract :13 — "limit (int 1..200, default 100)"). The page
+ * never sends `limit` (fixed — no selector, the minimal choice), so this
+ * constant is the client-side mirror used for the prev/next step and the
+ * `offset + limit >= count` boundary. A drift against the backend default
+ * would mis-align the range display — pinned by the contract docstring.
+ */
+export const EVIDENCE_PAGE_SIZE = 100
 
 /** Badge presentation for one wire-vocabulary token (label + Tailwind classes). */
 export interface EvidenceBadge {

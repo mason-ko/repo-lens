@@ -1,10 +1,24 @@
 /**
  * Presentational repositories list view (Phase 1-4, Phase 2-2 clone UI,
- * Phase 7-5 R-D2 per-row detail link).
+ * Phase 7-5 R-D2 per-row detail link, Phase 7-8 display sort + shared
+ * StateViews convergence, rulings R-Y3/R-Y7).
  *
  * Props-driven so all four UI states (loading / error / empty / list) are
- * render-testable without a DOM (react-dom/server) — the project has no
- * testing-library/jsdom and this task forbids new dependencies.
+ * render-testable without a DOM (react-dom/server for the view unit
+ * tests; the P7-8 integration tests add the jsdom layer).
+ *
+ * Display sort (P7-8, R-Y3): the sort select (page-owned state —
+ * controlled props) offers "서비스 순서" (the service-order passthrough,
+ * the default) and "이름" (`full_name` codepoint order) — a display-layer
+ * client sort authorized for this list only (the dashboardHelpers top-5
+ * precedent); `sortRepositories` is applied here and the raw query data
+ * stays untouched.
+ *
+ * StateViews convergence (P7-8, R-Y7): the former local
+ * LoadingSkeleton/ErrorState/EmptyState are markup-identical to the
+ * shared components (Phase 7-4 R-F4) — the local copies are removed and
+ * the shared ones composed with the screen-specific messages (no
+ * behavior change).
  *
  * Repository metadata (description, names, branches) is untrusted input
  * (ARCHITECTURE.md §10): it is rendered as plain text only — React escapes
@@ -15,7 +29,15 @@
 import { Link } from 'react-router'
 import type { CloneResult, RepositoriesResponse, RepositoryOut, SyncResult } from '../api/repositories.ts'
 import { describeCloneError, describeSyncError } from '../api/repositories.ts'
-import { failedIdsOf, formatDate, formatCloneSummary } from './repositoriesHelpers.ts'
+import { EmptyState, ErrorState, LoadingState } from '../components/StateViews.tsx'
+import {
+  REPOSITORY_SORT_OPTIONS,
+  failedIdsOf,
+  formatDate,
+  formatCloneSummary,
+  sortRepositories,
+  type RepositorySortMode,
+} from './repositoriesHelpers.ts'
 
 export interface RepositoriesViewProps {
   /** Initial list load in flight (no data yet). */
@@ -52,6 +74,10 @@ export interface RepositoriesViewProps {
   onRetryFailed: () => void
   /** Re-send the failed request-level clone call (P1-4 다시 시도 pattern). */
   onRetryClone: () => void
+  /** Display sort mode (page-owned state; `service` = passthrough default). */
+  sortMode: RepositorySortMode
+  /** Change the display sort mode. */
+  onSortModeChange: (mode: RepositorySortMode) => void
 }
 
 function VisibilityBadge({ visibility }: { visibility: RepositoryOut['visibility'] }) {
@@ -113,48 +139,15 @@ function LocalStatusCell({
   )
 }
 
-function LoadingSkeleton() {
-  return (
-    <div className="mt-4 space-y-2" aria-busy="true">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="h-10 animate-pulse rounded bg-gray-100" />
-      ))}
-    </div>
-  )
-}
-
-function ErrorState({ error, onRetry }: { error: Error; onRetry: () => void }) {
-  return (
-    <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 p-4 text-sm">
-      <p className="text-red-800">저장소 목록을 불러오지 못했습니다: {error.message}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-2 rounded bg-red-700 px-3 py-1.5 text-white hover:bg-red-800"
-      >
-        다시 시도
-      </button>
-    </div>
-  )
-}
-
-function EmptyState() {
-  return (
-    <div className="mt-4 rounded border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
-      저장소가 없습니다 — 동기화 버튼을 눌러 GitHub 저장소 목록을 가져오세요.
-    </div>
-  )
-}
-
 function RepositoryTable({
-  data,
+  items,
   selected,
   onToggleSelection,
   clonedIds,
   clonePaths,
   cloneResult,
 }: {
-  data: RepositoriesResponse
+  items: RepositoryOut[]
   selected: ReadonlySet<string>
   onToggleSelection: (id: string) => void
   clonedIds: ReadonlySet<string>
@@ -165,18 +158,20 @@ function RepositoryTable({
     <table className="mt-4 w-full text-left text-sm">
       <thead>
         <tr className="border-b border-gray-200 text-gray-500">
-          <th className="pb-2 pr-2" aria-label="선택" />
-          <th className="pb-2 pr-4 font-medium">저장소</th>
-          <th className="pb-2 pr-4 font-medium">구분</th>
-          <th className="pb-2 pr-4 font-medium">설명</th>
-          <th className="pb-2 pr-4 font-medium">기본 브랜치</th>
-          <th className="pb-2 pr-4 font-medium">업데이트</th>
-          <th className="pb-2 pr-4 font-medium">마지막 동기화</th>
-          <th className="pb-2 font-medium">로컬</th>
+          {/* R-Y6 (P7-8 usability audit): `scope="col"` on every column
+              header — the table-semantics check item. */}
+          <th scope="col" className="pb-2 pr-2" aria-label="선택" />
+          <th scope="col" className="pb-2 pr-4 font-medium">저장소</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">구분</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">설명</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">기본 브랜치</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">업데이트</th>
+          <th scope="col" className="pb-2 pr-4 font-medium">마지막 동기화</th>
+          <th scope="col" className="pb-2 font-medium">로컬</th>
         </tr>
       </thead>
       <tbody>
-        {data.items.map((repo) => (
+        {items.map((repo) => (
           <tr key={repo.id} className="border-b border-gray-100 align-top">
             <td className="py-2 pr-2">
               <input
@@ -244,6 +239,8 @@ export function RepositoriesView({
   onClone,
   onRetryFailed,
   onRetryClone,
+  sortMode,
+  onSortModeChange,
 }: RepositoriesViewProps) {
   const showFullError = error !== null && data === null
   const hasItems = data !== null && data.items.length > 0
@@ -275,6 +272,26 @@ export function RepositoriesView({
         >
           {isCloning ? '클론 중…' : '클론'}
         </button>
+        {/* P7-8 (R-Y3): display sort — 서비스 순서 (the service-order
+            passthrough) is the default; controlled props (the page owns
+            the state). Explicit label association (R-Y6). */}
+        <div className="flex items-center gap-2">
+          <label htmlFor="repositories-sort-mode" className="text-sm text-gray-600">
+            정렬
+          </label>
+          <select
+            id="repositories-sort-mode"
+            value={sortMode}
+            onChange={(event) => onSortModeChange(event.target.value as RepositorySortMode)}
+            className="rounded border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900"
+          >
+            {REPOSITORY_SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
         {syncResult !== null && (
           <p role="status" className="text-sm text-gray-600">
             동기화 완료 — 가져옴 {syncResult.fetched} · 신규 {syncResult.created} · 업데이트{' '}
@@ -316,8 +333,14 @@ export function RepositoriesView({
         </div>
       )}
 
+      {/* R-Y7 (P7-8): the shared StateViews components — the former local
+          LoadingSkeleton/ErrorState/EmptyState were markup-identical (the
+          message composition moves to the call site). */}
       {showFullError ? (
-        <ErrorState error={error} onRetry={onRetry} />
+        <ErrorState
+          message={`저장소 목록을 불러오지 못했습니다: ${error.message}`}
+          onRetry={onRetry}
+        />
       ) : (
         <>
           {error !== null && data !== null && (
@@ -326,12 +349,15 @@ export function RepositoriesView({
             </p>
           )}
           {isLoading ? (
-            <LoadingSkeleton />
+            <LoadingState />
           ) : hasItems ? (
             <>
               <p className="mt-4 text-sm text-gray-500">{selected.size}개 선택됨</p>
+              {/* R-Y3: the display sort is applied here — the raw query
+                  data (`data.items`) stays untouched (sortRepositories
+                  returns a new array). */}
               <RepositoryTable
-                data={data}
+                items={sortRepositories(data.items, sortMode)}
                 selected={selected}
                 onToggleSelection={onToggleSelection}
                 clonedIds={clonedIds}
@@ -340,7 +366,7 @@ export function RepositoriesView({
               />
             </>
           ) : data !== null ? (
-            <EmptyState />
+            <EmptyState message="저장소가 없습니다 — 동기화 버튼을 눌러 GitHub 저장소 목록을 가져오세요." />
           ) : null}
         </>
       )}

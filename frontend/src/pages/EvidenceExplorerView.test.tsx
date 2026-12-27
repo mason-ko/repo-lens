@@ -6,6 +6,13 @@
  * value-escape discipline), the per-row validate control (summary line +
  * pending-disabled + request-level failure alert), and the `?evidence=`
  * highlight (found marker / honest not-found note / plain list).
+ *
+ * Phase 7-8 (R-Y1/R-Y2) addition: the filter bar (전체 default + the
+ * verbatim 9/5 wire option vocabularies) and the pagination controls
+ * (prev/next boundary disabled states, the honest count-based range
+ * display, controls hidden on an empty item page). The viewProps helper
+ * gained the new controlled props' defaults (the P7-7 prop-wiring
+ * precedent — no existing assertion was altered).
  */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -13,6 +20,10 @@ import { ApiRequestError } from '../api/http.ts'
 import { makeEvidence, makeEvidenceValidateResult } from '../test/fixtures.ts'
 import { EvidenceExplorerView } from './EvidenceExplorerView.tsx'
 import type { EvidenceExplorerViewProps } from './EvidenceExplorerView.tsx'
+import {
+  EVIDENCE_CATEGORY_OPTIONS,
+  EVIDENCE_SOURCE_TYPE_OPTIONS,
+} from './evidenceExplorerHelpers.ts'
 
 const runId = '00000000-0000-4000-8000-00000000000a'
 const evidenceId = '00000000-0000-4000-8000-0000000000e1'
@@ -49,6 +60,15 @@ function viewProps(overrides: Partial<EvidenceExplorerViewProps> = {}): Evidence
     validateResult: null,
     validateFailure: null,
     onValidate: () => {},
+    // P7-8 (R-Y1/R-Y2) controlled-prop defaults — wiring only, no
+    // existing assertion was altered (the P7-7 precedent).
+    filterCategory: null,
+    filterSourceType: null,
+    onFilterCategoryChange: () => {},
+    onFilterSourceTypeChange: () => {},
+    offset: 0,
+    onPrevPage: () => {},
+    onNextPage: () => {},
     ...overrides,
   }
 }
@@ -204,5 +224,69 @@ describe('EvidenceExplorerView highlight parameter (R-E4)', () => {
     expect(html).not.toContain('인용됨')
     expect(html).not.toContain('ring-2')
     expect(html).toContain('>재검사</button>')
+  })
+})
+
+describe('EvidenceExplorerView filter bar (P7-8 R-Y1)', () => {
+  it('renders both selects with the 전체 default, explicit labels and the verbatim 9/5 wire options', () => {
+    const html = render()
+    // Explicit label association (the DecisionHistoryView form convention,
+    // R-Y6 label check) — React renders htmlFor as the `for` attribute.
+    expect(html).toContain('for="evidence-filter-category"')
+    expect(html).toContain('for="evidence-filter-source-type"')
+    // 전체 default (2) + 9 categories + 5 source types = 16 options.
+    expect((html.match(/<option/g) ?? []).length).toBe(16)
+    expect((html.match(/>전체<\/option>/g) ?? []).length).toBe(2)
+    // Wire vocabulary verbatim — the option value AND the label.
+    for (const category of EVIDENCE_CATEGORY_OPTIONS) {
+      expect(html).toContain(`<option value="${category}">${category}</option>`)
+    }
+    for (const sourceType of EVIDENCE_SOURCE_TYPE_OPTIONS) {
+      expect(html).toContain(`<option value="${sourceType}">${sourceType}</option>`)
+    }
+  })
+
+  it('reflects the active filter as the selected option (controlled value)', () => {
+    const html = render({ filterCategory: 'manifest', filterSourceType: 'GIT_HISTORY' })
+    // The selected option carries the `selected` attribute in static markup
+    // (React renders value before selected — verified against react-dom/server).
+    expect(html).toContain('<option value="manifest" selected="">manifest</option>')
+    expect(html).toContain('<option value="GIT_HISTORY" selected="">GIT_HISTORY</option>')
+  })
+})
+
+describe('EvidenceExplorerView pagination (P7-8 R-Y2)', () => {
+  const twoItems = { items: [evidence, sparseEvidence], count: 250 }
+
+  it('disables prev at offset 0 and keeps next enabled while more pages exist', () => {
+    const html = render({ evidence: twoItems, offset: 0 })
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>이전 페이지<\/button>/)
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>다음 페이지/)
+  })
+
+  it('disables next at the count boundary (offset + page size >= count)', () => {
+    // A single page: 0 + 100 >= 100 → next disabled.
+    const single = render({ evidence: { items: [evidence], count: 100 } })
+    expect(single).toMatch(/<button[^>]*disabled=""[^>]*>다음 페이지<\/button>/)
+    // The last page of 250: 200 + 100 >= 250 → next disabled, prev enabled.
+    const lastPage = render({ evidence: twoItems, offset: 200 })
+    expect(lastPage).toMatch(/<button[^>]*disabled=""[^>]*>다음 페이지<\/button>/)
+    expect(lastPage).not.toMatch(/<button[^>]*disabled=""[^>]*>이전 페이지/)
+  })
+
+  it('displays the honest range from the server count — not the item length', () => {
+    const first = render({ evidence: twoItems, offset: 0 })
+    expect(first).toContain('전체 250건 중 1–2 표시')
+    const second = render({ evidence: twoItems, offset: 100 })
+    expect(second).toContain('전체 250건 중 101–102 표시')
+    // The denominator is `count` (250), never items.length (2).
+    expect(first).not.toContain('전체 2건 중')
+  })
+
+  it('hides the controls on an empty item page — the empty state stays', () => {
+    const html = render({ evidence: { items: [], count: 0 } })
+    expect(html).toContain('이 run의 Evidence 없음')
+    expect(html).not.toContain('이전 페이지')
+    expect(html).not.toContain('다음 페이지')
   })
 })

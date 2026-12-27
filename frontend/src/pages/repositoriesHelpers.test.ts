@@ -2,15 +2,23 @@
  * Phase 1-4: pure UI helper tests — selection toggle semantics (client-side
  * only, §7.2 decision 5) and ISO date formatting. Phase 2-2 adds the clone
  * helpers: round-result aggregation (§7.3 decision 9), failed-id extraction
- * for retry (§7.3 decision 8), and the summary string.
+ * for retry (§7.3 decision 8), and the summary string. Phase 7-8 (R-Y3)
+ * adds the display sort: the service-order identity, the full_name
+ * codepoint order (locale-independent determinism), and immutability.
  */
 import { describe, expect, it } from 'vitest'
-import { makeCloneItem, makeCloneResult, makeFailedCloneItem } from '../test/fixtures.ts'
+import {
+  makeCloneItem,
+  makeCloneResult,
+  makeFailedCloneItem,
+  makeRepository,
+} from '../test/fixtures.ts'
 import {
   applyCloneResult,
   failedIdsOf,
   formatDate,
   formatCloneSummary,
+  sortRepositories,
   toggleSelection,
   type CloneRowState,
 } from './repositoriesHelpers.ts'
@@ -169,5 +177,42 @@ describe('formatCloneSummary', () => {
 
   it('renders zero counts for an empty round', () => {
     expect(formatCloneSummary(makeCloneResult({ results: [] }))).toBe('클론 성공 0 · 실패 0')
+  })
+})
+
+describe('sortRepositories (P7-8 R-Y3 — display-layer sort)', () => {
+  const zeta = makeRepository({ id: id1, full_name: 'zeta/org' })
+  const alpha = makeRepository({ id: id2, full_name: 'alpha/org' })
+  const upperCase = makeRepository({ id: id3, full_name: 'mason/Zebra' })
+  const lowerCase = makeRepository({
+    id: '00000000-0000-4000-8000-000000000004',
+    full_name: 'mason/apple',
+  })
+
+  it('service mode is the identity — the fetch order IS the render order', () => {
+    const items = [zeta, alpha]
+    const sorted = sortRepositories(items, 'service')
+    expect(sorted.map((repo) => repo.full_name)).toEqual(['zeta/org', 'alpha/org'])
+    // A new array — the query result is never the rendered array itself.
+    expect(sorted).not.toBe(items)
+  })
+
+  it('name mode orders by full_name codepoints — deterministic, locale-independent', () => {
+    // Codepoint order: 'Z' (U+005A) sorts BEFORE 'a' (U+0061). A locale
+    // comparison (localeCompare) orders this pair the other way in common
+    // locales — the codepoint rule keeps the display order deterministic
+    // (R-Y3: locale 의존 회피로 결정론 확보).
+    const sorted = sortRepositories([lowerCase, upperCase], 'name')
+    expect(sorted.map((repo) => repo.full_name)).toEqual(['mason/Zebra', 'mason/apple'])
+
+    const two = sortRepositories([zeta, alpha], 'name')
+    expect(two.map((repo) => repo.full_name)).toEqual(['alpha/org', 'zeta/org'])
+  })
+
+  it('never mutates the input array (either mode)', () => {
+    const items = [zeta, alpha]
+    sortRepositories(items, 'name')
+    sortRepositories(items, 'service')
+    expect(items.map((repo) => repo.full_name)).toEqual(['zeta/org', 'alpha/org'])
   })
 })

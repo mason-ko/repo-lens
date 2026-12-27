@@ -7,6 +7,12 @@
  * Phase 7-5 (R-D2) update: renders inside MemoryRouter — the new per-row
  * detail link (`Link` to `/repositories/{id}`) requires router context. The
  * render helper is the only existing-test change; no assertion was altered.
+ *
+ * Phase 7-8 (R-Y3/R-Y7) update: the viewProps helper gained the display
+ * sort props' defaults (wiring only — the P7-7 precedent; no existing
+ * assertion was altered — the R-Y7 StateViews convergence is markup
+ * identical, so the state pins below stay green). New: the sort select
+ * chrome + the service-passthrough/name-mode render order.
  */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -47,6 +53,9 @@ function viewProps(overrides: Partial<RepositoriesViewProps> = {}): Repositories
     onClone: () => {},
     onRetryFailed: () => {},
     onRetryClone: () => {},
+    // P7-8 (R-Y3) controlled-prop defaults — wiring only.
+    sortMode: 'service',
+    onSortModeChange: () => {},
     ...overrides,
   }
 }
@@ -326,5 +335,38 @@ describe('RepositoriesView detail navigation (Phase 7-5 R-D2)', () => {
     // The pre-existing external link behavior is untouched (R-D2: 목록 불변).
     expect(html).toContain('href="https://github.com/mason/repo-lens"')
     expect(html).toContain('target="_blank"')
+  })
+})
+
+describe('RepositoriesView display sort (P7-8 R-Y3)', () => {
+  // Fixtures whose FETCH order differs from name order, so the mode is
+  // observable (ids distinct — the row keys are ids).
+  const zeta = makeRepository({
+    id: '00000000-0000-4000-8000-000000000011',
+    full_name: 'zeta/org',
+  })
+  const alpha = makeRepository({
+    id: '00000000-0000-4000-8000-000000000012',
+    full_name: 'alpha/org',
+  })
+  const unordered = { items: [zeta, alpha], count: 2 }
+
+  it('renders the fetch order by default — service passthrough, no re-sorting', () => {
+    const html = render({ data: unordered, sortMode: 'service' })
+    // Index pin: the fetch order (zeta first) IS the render order.
+    expect(html.indexOf('zeta/org')).toBeLessThan(html.indexOf('alpha/org'))
+  })
+
+  it('orders rows by full_name in name mode', () => {
+    const html = render({ data: unordered, sortMode: 'name' })
+    expect(html.indexOf('alpha/org')).toBeLessThan(html.indexOf('zeta/org'))
+  })
+
+  it('renders the sort select with Korean display labels and the service default', () => {
+    const html = render({ data: listData })
+    // Explicit label association (R-Y6) + the display-vocabulary options.
+    expect(html).toContain('for="repositories-sort-mode"')
+    expect(html).toContain('<option value="service" selected="">서비스 순서</option>')
+    expect(html).toContain('<option value="name">이름</option>')
   })
 })

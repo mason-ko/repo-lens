@@ -324,3 +324,29 @@ describe('EvaluationReviewView Flow D spec actions (R-X2)', () => {
     expect(fallback).toContain('직접 선택해 복사하세요')
   })
 })
+
+describe('EvaluationReviewView run status badge (P7-8 R-Y4)', () => {
+  it('renders the run status badge in the header when the join resolves', () => {
+    // The badge reuses the Detail hub's runStatusBadge — the FAILED wire
+    // token verbatim + its color family. Context for a FAILED run's empty
+    // evaluations (the honest-state reading aid).
+    const html = render({
+      evaluations: { items: [], count: 0 },
+      recommendation,
+      runStatus: 'FAILED',
+    })
+    expect(html).toContain('>FAILED</span>')
+    expect(html).toContain('bg-red-100')
+  })
+
+  it('hides the badge while the run-detail join is pending or failed (honest null)', () => {
+    // runStatus absent/null — an unresolved status is never rendered as
+    // any status (the auxiliary-element silent-degradation convention).
+    const html = render({
+      evaluations: { items: [], count: 0 },
+      recommendation,
+    })
+    expect(html).not.toContain('>FAILED</span>')
+    expect(html).not.toContain('>PENDING</span>')
+  })
+})

@@ -4,7 +4,7 @@
  * Kept in a separate module from the view components so `react/only-export-components`
  * stays clean and the logic is unit-testable without rendering.
  */
-import type { CloneResult } from '../api/repositories.ts'
+import type { CloneResult, RepositoryOut } from '../api/repositories.ts'
 
 /**
  * Toggle a repository id in the selection set (immutable).
@@ -83,4 +83,49 @@ export function failedIdsOf(result: CloneResult | null): string[] {
 /** Summary string `클론 성공 N · 실패 N` (mirrors the sync 요약 convention). */
 export function formatCloneSummary(result: CloneResult): string {
   return `클론 성공 ${result.succeeded} · 실패 ${result.failed}`
+}
+
+/**
+ * Display sort modes for the repositories list (P7-8, ruling R-Y3).
+ * - `service`: the service order passthrough (`updated_at_remote DESC
+ *   NULLS LAST, full_name ASC` — repositories.py :132-134; the default —
+ *   no client re-sorting).
+ * - `name`: `full_name` codepoint ascending — a DISPLAY-layer client sort
+ *   authorized for this list only (the dashboardHelpers top-5 precedent:
+ *   honest display-layer ordering, never a re-invention of the service
+ *   order). Codepoint comparison (not `localeCompare`) keeps the order
+ *   deterministic and locale-independent; `full_name` is unique, so it is
+ *   a total order (no tie-break needed).
+ */
+export type RepositorySortMode = 'service' | 'name'
+
+/**
+ * The sort select options — display vocabulary in Korean (R-Y3: the mode
+ * labels are display text, not wire vocabulary; the mode values are
+ * client-internal).
+ */
+export const REPOSITORY_SORT_OPTIONS: readonly {
+  value: RepositorySortMode
+  label: string
+}[] = [
+  { value: 'service', label: '서비스 순서' },
+  { value: 'name', label: '이름' },
+]
+
+/**
+ * Sort the repositories list for display (P7-8, R-Y3). `service` mode is
+ * the identity (the fetch order IS the render order — passthrough);
+ * `name` mode orders by `full_name` codepoint ascending. Always returns a
+ * NEW array — the input (the query result) is never reordered in place
+ * (the summarizeRepositories immutability convention).
+ */
+export function sortRepositories(
+  items: readonly RepositoryOut[],
+  mode: RepositorySortMode,
+): RepositoryOut[] {
+  const sorted = [...items]
+  if (mode === 'name') {
+    sorted.sort((a, b) => (a.full_name < b.full_name ? -1 : a.full_name > b.full_name ? 1 : 0))
+  }
+  return sorted
 }
