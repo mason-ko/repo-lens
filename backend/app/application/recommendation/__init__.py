@@ -10,8 +10,12 @@ from app.application.recommendation.policy import (
     RecommendationDraft,
     derive_recommendation,
 )
+from app.application.recommendation.spec_markdown import (
+    generate_improvement_spec_markdown,
+)
 
 __all__ = [
     "RecommendationDraft",
     "derive_recommendation",
+    "generate_improvement_spec_markdown",
 ]
