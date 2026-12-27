@@ -15,7 +15,8 @@
 
 ## Active work
 - **P6-8 QA settlement 완료** (e8fc1d2) — **verdict APPROVED, blocking 0**: 커맨드 계약 8/8 exit 0(673+4 정확/-rs skip 사유 실측, 76/76+build), 안전 위반 0(canary 라이브 probe, subprocess 지점 2곳 P3-6 분류 불변), 규율 위반 0(보류 4층·append-only 3종·분리 양방향·생성기 순수성), 완료 조건 작업 7/7+완료조건 4/4 충족(문서 권위 — NC-3 스펙 근사치 교정), 오너 대기 3건 정직 기록, §13 스팟 18/18, 오염 38파일 0+보고서 자체 스캔 17 적발→0, 크로스-phase 0(alembic 단선 f24cf6cbae63, RUNNING 계약, frontend diff 0줄, 16커밋 37파일 +5,354/-73). Coordinator 독립 검증: pytest 673+4 + frontend 76/76 재실행 일치, 보고서 오염 0. NC 6건 수락 → §7.7/오너 큐
-- **Phase 6 체크포인트 완료** — §7.7 결정 13건 + §1 갱신(ab2a5f6) + push(20커밋) + CI run 52112242777 green(675+2 보완 일치/76/76) — 오너 보고서 전달 완료, Phase 7 킥오프 다음
+- **Phase 6 체크포인트 완료** — §7.7 결정 13건 + §1 갱신(ab2a5f6) + push(8b0350b..ab2a5f6 20커밋) + CI run 52112242777 green(675+2 보완 일치/76/76) + CI 기록(6c22c84 push) — 오너 보고서 전달
+- **Phase 7 킥오프** (run_249532cb642b 바인딩 — `.orca/local/run.md`) — Frontend Product UI(DEVELOPMENT_PLAN :174-202): 화면 7종(Dashboard/Repository Explorer/Repository Detail/Evaluation Review/Evidence Explorer/Decision History/Settings) + 작업 7종(API 연동·로딩/빈/오류 상태·분석 진행 상태·필터/정렬·평가 항목-Evidence 연결 표시·최종 분류 변경·데스크톱 사용성 검증) + 완료 조건 4건(실데이터 핵심 화면/추천 근거 확인/분류 변경/E2E·통합 UI 테스트). **주의**: "실데이터" 완료 조건은 오너 대기(GITHUB_TOKEN/로컬 LLM)와 관계 판정 필요 — Wave 계획 시 기존 frontend 페이지/backend 라우터 표면 조사 후 wave 분할 결정
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
