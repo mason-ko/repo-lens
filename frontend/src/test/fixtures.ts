@@ -1,10 +1,14 @@
 /**
- * Shared test fixtures (Phase 1-4, Phase 2-2 clone). Contract-shaped
- * `RepositoryOut` and clone-result values for fetch-mock and render tests.
- * Colocated under src/test/ by worker decision — no test framework directory
- * existed before this task.
+ * Shared test fixtures (Phase 1-4, Phase 2-2 clone, Phase 7-4). Contract-shaped
+ * values for fetch-mock and render tests — only the builders the tests need
+ * exist (ruling R-F6 item 5). Colocated under src/test/ by worker decision —
+ * no test framework directory existed before this task.
  */
+import type { AnalysisRunOut, RunFactOut } from '../api/analysis.ts'
+import type { DecisionOut } from '../api/decision.ts'
+import type { EvaluationOut, RecommendationOut } from '../api/evaluation.ts'
 import type { CloneItemResult, CloneResult, RepositoryOut } from '../api/repositories.ts'
+import type { LlmSettingsOut } from '../api/settings.ts'
 
 export function makeRepository(overrides: Partial<RepositoryOut> = {}): RepositoryOut {
   return {
@@ -68,6 +72,93 @@ export function makeCloneResult(overrides: Partial<CloneResult> = {}): CloneResu
     results,
     succeeded: results.filter((item) => item.status === 'SUCCEEDED').length,
     failed: results.filter((item) => item.status === 'FAILED').length,
+    ...overrides,
+  }
+}
+
+/** An `AnalysisRunOut` row (P7-1 contract shape — 11 fields, SUCCEEDED run). */
+export function makeAnalysisRun(overrides: Partial<AnalysisRunOut> = {}): AnalysisRunOut {
+  return {
+    id: '00000000-0000-4000-8000-00000000000a',
+    repository_id: '00000000-0000-4000-8000-000000000001',
+    status: 'SUCCEEDED',
+    commit_sha: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4',
+    analyzer_version: '1.0.0',
+    prompt_version: '2026-12-01',
+    evaluation_schema_version: '1.0.0',
+    model_identifier: 'gpt-4o-mini',
+    started_at: '2026-12-27T09:00:00Z',
+    completed_at: '2026-12-27T09:02:00Z',
+    error_summary: null,
+    ...overrides,
+  }
+}
+
+/** A `RunFactOut` row (P7-1 contract shape — PRESENT manifest fact). */
+export function makeRunFact(overrides: Partial<RunFactOut> = {}): RunFactOut {
+  return {
+    category: 'manifest',
+    fact_key: 'package_name',
+    value: { name: 'repo-lens' },
+    availability: 'PRESENT',
+    source_type: 'MANIFEST',
+    collected_at: '2026-12-27T09:01:00Z',
+    ...overrides,
+  }
+}
+
+/** An `EvaluationOut` row (P7-2 contract shape — scored, non-null columns). */
+export function makeEvaluation(overrides: Partial<EvaluationOut> = {}): EvaluationOut {
+  return {
+    id: '00000000-0000-4000-8000-00000000000b',
+    criterion: 'documentation',
+    score: 72,
+    confidence_label: 'HIGH',
+    reasoning: 'README exists and describes the setup steps.',
+    evidence_ids: ['00000000-0000-4000-8000-0000000000e1'],
+    limitations: [],
+    missing_information: null,
+    created_at: '2026-12-27T09:03:00Z',
+    ...overrides,
+  }
+}
+
+/** A `RecommendationOut` row (P7-2 contract shape — KEEP recommendation). */
+export function makeRecommendation(overrides: Partial<RecommendationOut> = {}): RecommendationOut {
+  return {
+    id: '00000000-0000-4000-8000-00000000000c',
+    analysis_run_id: '00000000-0000-4000-8000-00000000000a',
+    recommended_category: 'KEEP',
+    summary: '저장소는 현행 상태를 유지할 수 있습니다.',
+    rationale: '평가 근거 요약 — evidence ids와 함께 전달된다.',
+    overall_confidence: 'MEDIUM',
+    evidence_ids: ['00000000-0000-4000-8000-0000000000e1'],
+    limitations: [],
+    created_at: '2026-12-27T09:04:00Z',
+    ...overrides,
+  }
+}
+
+/** A `DecisionOut` row (P7-3 contract shape — direct decision, no reference). */
+export function makeDecision(overrides: Partial<DecisionOut> = {}): DecisionOut {
+  return {
+    id: '00000000-0000-4000-8000-00000000000d',
+    repository_id: '00000000-0000-4000-8000-000000000001',
+    recommendation_id: null,
+    final_category: 'KEEP',
+    decision_reason: null,
+    created_at: '2026-12-27T09:05:00Z',
+    ...overrides,
+  }
+}
+
+/** An `LlmSettingsOut` payload (P7-3 contract shape — four non-secret fields). */
+export function makeLlmSettings(overrides: Partial<LlmSettingsOut> = {}): LlmSettingsOut {
+  return {
+    llm_enabled: true,
+    llm_model: 'gpt-4o-mini',
+    llm_base_url: 'http://127.0.0.1:11434/v1',
+    llm_timeout_seconds: 120,
     ...overrides,
   }
 }

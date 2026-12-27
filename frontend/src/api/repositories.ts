@@ -38,7 +38,13 @@
  * The frontend never handles GitHub tokens — auth failures are surfaced as
  * guidance messages only (backend boundary, ARCHITECTURE.md §10).
  */
-import { apiBaseUrl } from '../config.ts'
+import { ApiRequestError, request } from './http.ts'
+
+// Public surface stability (ruling R-F1): the HTTP plumbing lives in
+// ./http.ts now, but ApiRequestError/ApiErrorDetail keep their
+// repositories.ts import paths for existing consumers and tests.
+export { ApiRequestError } from './http.ts'
+export type { ApiErrorDetail } from './http.ts'
 
 /** `RepositoryOut` — GET /repositories item (contract fields above; `local_path` excluded). */
 export interface RepositoryOut {
@@ -128,92 +134,6 @@ export interface CloneResult {
   results: CloneItemResult[]
   succeeded: number
   failed: number
-}
-
-/**
- * Error detail shape from the backend: `{"code": ..., "message": ...,
- * "retry_after"?: <int|null>}` (FastAPI wraps it as `{"detail": {...}}`).
- */
-export interface ApiErrorDetail {
-  code: string
-  message: string
-  retry_after?: number | null
-}
-
-/**
- * Normalized API failure. `status` is the HTTP status (0 when the request
- * never reached the backend); `code` is the contract detail code, falling
- * back to a status-derived sentinel when the body is not parseable
- * (401→AUTH_FAILED, 429→RATE_LIMITED, 502→GITHUB_UNREACHABLE, else
- * `HTTP_<status>`; `NETWORK_ERROR` is a frontend-local sentinel for
- * fetch-level failures — not a backend contract code).
- */
-export class ApiRequestError extends Error {
-  readonly status: number
-  readonly code: string
-  readonly retryAfter: number | null
-
-  constructor(status: number, code: string, message: string, retryAfter: number | null, cause?: unknown) {
-    super(message, cause === undefined ? undefined : { cause })
-    this.name = 'ApiRequestError'
-    this.status = status
-    this.code = code
-    this.retryAfter = retryAfter
-  }
-}
-
-const FALLBACK_CODES: Readonly<Record<number, string>> = {
-  401: 'AUTH_FAILED',
-  429: 'RATE_LIMITED',
-  502: 'GITHUB_UNREACHABLE',
-}
-
-function fallbackCode(status: number): string {
-  return FALLBACK_CODES[status] ?? `HTTP_${status}`
-}
-
-/** Parse a FastAPI-style error body; tolerates missing/unparseable detail. */
-async function parseErrorDetail(response: Response): Promise<ApiErrorDetail | null> {
-  try {
-    const body: unknown = await response.json()
-    if (typeof body !== 'object' || body === null) return null
-    const detail = (body as { detail?: unknown }).detail ?? body
-    if (typeof detail !== 'object' || detail === null) return null
-    const { code, message, retry_after: retryAfter } = detail as Record<string, unknown>
-    if (typeof code !== 'string' || typeof message !== 'string') return null
-    return {
-      code,
-      message,
-      retry_after: typeof retryAfter === 'number' ? retryAfter : null,
-    }
-  } catch {
-    return null
-  }
-}
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(`${apiBaseUrl}${path}`, init)
-  } catch (cause) {
-    throw new ApiRequestError(
-      0,
-      'NETWORK_ERROR',
-      '백엔드 서버에 연결할 수 없습니다 — 서버가 실행 중인지 확인하세요.',
-      null,
-      cause,
-    )
-  }
-  if (!response.ok) {
-    const detail = await parseErrorDetail(response)
-    throw new ApiRequestError(
-      response.status,
-      detail?.code ?? fallbackCode(response.status),
-      detail?.message ?? `요청 실패 (HTTP ${response.status})`,
-      detail?.retry_after ?? null,
-    )
-  }
-  return (await response.json()) as T
 }
 
 /** `GET /repositories` → `{"items": [RepositoryOut], "count": <int>}`. */

@@ -1,0 +1,77 @@
+/**
+ * Phase 7-4: app shell routing tests — MemoryRouter + react-dom/server
+ * (no DOM; ruling R-F6 item 4). Renders the real route table for each of
+ * the 7 paths + the catch-all and checks the three global nav links.
+ * MemoryRouter is supported by react-router 8 (the fallback the ruling
+ * allowed was not needed).
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { jsonResponse } from './test/fixtures.ts'
+import App from './App.tsx'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+function renderAt(path: string): string {
+  vi.stubGlobal('fetch', vi.fn(() => jsonResponse(200, { items: [], count: 0 })))
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+/** The five placeholder routes and their screen titles (DEVELOPMENT_PLAN). */
+const PLACEHOLDER_ROUTES: Array<[string, string]> = [
+  ['/', 'Dashboard'],
+  ['/repositories/some-repository-id', 'Repository Detail'],
+  ['/repositories/some-repository-id/decisions', 'Decision History'],
+  ['/analysis-runs/some-run-id/evaluation', 'Evaluation Review'],
+  ['/analysis-runs/some-run-id/evidence', 'Evidence Explorer'],
+]
+
+describe('App route table', () => {
+  it('renders each placeholder route with its screen title and pending note', () => {
+    for (const [path, title] of PLACEHOLDER_ROUTES) {
+      const html = renderAt(path)
+      expect(html).toContain(title)
+      expect(html).toContain('후속 Phase 7 wave에서 구현 예정입니다.')
+    }
+  })
+
+  it('mounts RepositoriesPage at /repositories (first paint)', () => {
+    const html = renderAt('/repositories')
+    expect(html).toContain('RepoLens')
+    expect(html).toContain('animate-pulse')
+  })
+
+  it('mounts SettingsPage at /settings (first paint)', () => {
+    const html = renderAt('/settings')
+    expect(html).toContain('Settings')
+    expect(html).toContain('animate-pulse')
+  })
+
+  it('renders the NotFound placeholder for an unmatched path', () => {
+    const html = renderAt('/definitely-not-a-route')
+    expect(html).toContain('페이지를 찾을 수 없습니다')
+    expect(html).not.toContain('후속 Phase 7 wave에서 구현 예정입니다.')
+  })
+})
+
+describe('App global nav', () => {
+  it('renders the three global links (대시보드/저장소/설정)', () => {
+    const html = renderAt('/')
+    expect(html).toContain('href="/"')
+    expect(html).toContain('>대시보드</a>')
+    expect(html).toContain('href="/repositories"')
+    expect(html).toContain('>저장소</a>')
+    expect(html).toContain('href="/settings"')
+    expect(html).toContain('>설정</a>')
+  })
+})
