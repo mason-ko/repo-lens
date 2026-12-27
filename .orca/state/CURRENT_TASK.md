@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P3-2 (Orca runtime 참조 — `.orca/local/run.md`)
-- **Dispatch ID (runtime hint, machine-local):** Wave 1 잔여 1건
-- **Title:** Phase 3 Wave 1 — P3-2 스캐너 코어 진행 중 (P3-1 settlement 완료 — b916bb1)
-- **Role:** implementer ×1 (infrastructure/analyzers+filesystem + 테스트 3파일)
+- **Task ID (runtime hint, machine-local):** P3-3 (Orca runtime 참조 — `.orca/local/run.md`)
+- **Dispatch ID (runtime hint, machine-local):** Wave 2 단일
+- **Title:** Phase 3-3 탐지기 — 매니페스트·의존성·문서·테스트·CI + git 이력
+- **Role:** implementer ×1 (infrastructure/analyzers 탐지기 모듈 + 테스트 신규)
 - **Status:** IN_PROGRESS — Run 바인딩은 `.orca/local/run.md` 참조
-- **Acceptance criteria:** `.orca/tmp/spec-p3-scanner.md` (트리 스캔·한도·언어 감지 순수 수집기, 네트워크 0·코드 실행 0)
-- **Relevant context:** PROJECT_CONTEXT §7.4 결정 2/3/4. P3-1 산출물(domain/analysis, alembic head 2fa00e246106)은 무접촉. Wave 2 P3-3(탐지기+git 이력)은 settlement 후
-- **Report:** `.orca/state/reports/` — P3-1 보고서 커밋됨, P3-2 보고서 대기
+- **Acceptance criteria:** `.orca/tmp/spec-p3-detectors.md` — FactCandidate 계약 + availability 규율(실패≠ABSENT) + baseline 파싱/존재-only + git 읽기 전용(runner 소비) + 실 git 로컬 fixture, 기존 263+4sk 유지
+- **Relevant context:** Wave 1 완료(P3-1 b916bb1 / P3-2 300fcb1). ScanResult shape는 P3-2 보고서 소비 계약 절. P3-4 계승 노트: 동기 흐름 create status="RUNNING", commit_sha 40hex 검증은 P3-3 소유
+- **Report:** `.orca/state/reports/` — implementer 보고서 1건
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
