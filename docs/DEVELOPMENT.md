@@ -398,6 +398,155 @@ skip이다(WinError 1314 실측 — 스펙 허용 경로, P2-1 보고서).
 - **stderr whitelist 분류의 오탐 가능**: exotic 조합(예: 저장소 이름에 "403"/"conflict"
   포함)에서 분류가 흔들릴 수 있다 — MVP 허용, QA 플래그(P2-3 Risks).
 
+## 10. 정적 분석 엔진 (Phase 3)
+
+Phase 3(Static Analysis Engine) 구현 사실·검증 결과 참조이다. **이 Phase에는 사용자 도달 가능
+진입점이 없다** — 신규 API 엔드포인트·UI 없음(§7.4 결정 1 — 분석 트리거 API/UI는 Phase 7
+이월), `run_analysis`는 application 계층 서비스 호출이다. 따라서 이 절은 §8–§9와 달리 실행
+절차가 아니라 아키텍처·계약·한도·검증 사실의 문서화다(`docs/DEVELOPMENT_PLAN.md` Phase 3
+완료 조건 매핑 — :102-105는 아래 "5 fixture 검증 요약", :106은 "테스트 전략 요약"에 있다).
+전제: §2–§3 부트스트랩
+완료, §8–§9 목록·클론 완료 — 분석 대상은 목록의 저장소 중 `local_path`가 non-null인 로컬
+클론이다(§7.4 결정 9 — 로컬 클론 없는 저장소는 `error_summary`와 함께 run 실패). 이 절의 모든
+사실은 P3-1/P3-2/P3-3/P3-3.1/P3-4 보고서, `docs/PROJECT_CONTEXT.md` §7.4(Phase 3 통합 결정,
+2026-12-27), AGENTS.md 안전 규칙의 인용이다 — 보고서 출처는 문서 끝 §인용 출처 표에 통합한다.
+
+**아키텍처 개요**: 데이터 흐름은 스캐너(`scan_repository` — P3-2 순수 수집기, 바이트만 읽고
+아무것도 실행하지 않음) → 탐지기 5종(P3-3: manifests/documentation/testing/ci 파일 트리 탐지기
++ git_history 라이브 수집기) → 오케스트레이션(`run_analysis(session, settings, repository_id)`
+— P3-4 동기 수명주기: RUNNING run 생성 → 워크스페이스 경계 검증 → 단일 경로 고정 스캔(TOCTOU)
+→ 탐지기 소비 → fact 조립 → commit_sha 추출 → 영속화 → finish) → 영속화(P3-1
+`create_analysis_run`/`finish_analysis_run`/`upsert_fact`, per-call commit)이다. 계층 위치는
+ARCHITECTURE.md 3층 레이아웃을 따른다: 도메인(`backend/app/domain/analysis/` — 모델 + 상수 +
+검증 헬퍼), 인프라(`backend/app/infrastructure/analyzers/` — 스캐너/탐지기 + P2-1
+`git/runner.py` 소비), 애플리케이션(`backend/app/application/services/` — 오케스트레이션 +
+영속화 헬퍼).
+
+**ScanResult 출력 shape 요약** (P3-2 보고서 "ScanResult 출력 shape" 절 — P3-3/P3-4 소비
+계약): `files`(ScannedFile: path·size_bytes·language·extension·is_binary·
+content_excluded_reason), `total_files`/`total_bytes`/`directories_count`/
+`empty_directories_count`/`binary_count`/`oversized_count`/`truncated`,
+`language_counts`(lang → LanguageStat(files, code_bytes)), `other_extensions`(확장자별
+카운트, 무확장자 `(none)` 센티널), `largest_files`(top 10), `symlinks`(path·
+points_outside — 기록만, 미추적), `errors`(ScanError: path·kind),
+`excluded_dirs_applied`/`skipped_dirs_count`/`content_excluded_counts`. 모든 경로는 저장소
+루트 기준 상대 POSIX다(절대경로 미노출). `truncated=True`이면 전 통계는 부분치 — 상류는
+UNKNOWN 처리 의무이다(§7.4 결정 4).
+
+**FactCandidate 계약** (P3-3 보고서 worker 결정 1 — P3-4가 소비, 고정): frozen dataclass,
+P3-1 검증 헬퍼 fast-fail. category 9종(§7.4 결정 7) 중 탐지기가 사용하는 것은 6종이다 —
+`manifest`/`dependencies`/`documentation`/`testing`/`ci`/`git`; 나머지 3종
+(`structure`/`languages`/`size`)은 P3-4 오케스트레이션이 생성한다. fact_key 어휘의 권위는
+결정론적 모듈 상수다(예: `manifest.pyproject`, `testing.files`, `git.head_sha`,
+`size.total_files`). source_type 매핑: manifest/dependencies → `MANIFEST`,
+documentation/testing/ci → `FILE`, git → `GIT_HISTORY`, 오케스트레이션 사실 →
+`STATIC_ANALYSIS`. value shape 규약: UNKNOWN → `{"errors":[...], "partial"?}`, 트리 매칭
+presence → `{"paths":[정렬 상대 POSIX]}`, 매니페스트 의존성 → 파서별 구조화 payload + 캡 시
+`truncated:true` + 정확한 `total_count`, git → head `{"sha"}` / branch `{"name"}` 또는
+`{"state":"DETACHED"}` / count `{"count"}` / commits `{"commits":[...]}` / 빈 저장소
+`{"reason":"empty_repository"}` — 권위는 각 모듈 + 테스트다.
+
+**availability 규율과 status 매핑**: fact 수준 availability는 §7.4 결정 3, run 수준 status는
+P3-4 매핑이다 — 수집 실패를 `ABSENT`로 매핑하는 것은 어떤 경우에도 금지다(§7.4 결정 3;
+P3-3 테스트로 고정: GitNotFoundError ≠ ABSENT).
+
+| 수준 | 값 | 의미 |
+|---|---|---|
+| fact | `ABSENT` | 스캔 완료 후 확정 부재 |
+| fact | `UNKNOWN` | 수집 시도했으나 실패·차단·범위 밖·truncated |
+| fact | `NOT_APPLICABLE` | 이 저장소에 해당 없음(예: 빈 저장소의 git 사실) |
+| run | `FAILED` | 3경로 — `local_path` 부재 / 워크스페이스 경계 검증 실패 / 스캔 루트 오류; 예상 외 예외는 전파 대신 FAILED run으로 기록(zombie RUNNING 방지 — P3-4 worker 결정 5) |
+| run | `PARTIALLY_SUCCEEDED` | 수집 오류·한도 유입 — scan errors / `truncated` 한도 / fact errors |
+| run | `SUCCEEDED` | 수집 오류 0건 |
+
+**설계상 UNKNOWN은 강등하지 않는다**(§7.4 결정 2-3): 존재-only 생태계 의존성 UNKNOWN, 빈
+저장소 NOT_APPLICABLE은 완전한 정보이지 실패가 아니다("honest non-collection, never
+`ABSENT`" — §7.4 결정 2).
+
+**한도 표** (전부 모듈 상수 — 설정 키 미추가, §7.4 결정 4):
+
+| 상수 | 값 | 권위 모듈 |
+|---|---|---|
+| `MAX_FILES` | 10,000 | `backend/app/infrastructure/analyzers/scanner.py:43` |
+| `MAX_CONTENT_BYTES` | 1 MiB | `backend/app/infrastructure/analyzers/scanner.py:48` |
+| `NUL_SNIFF_BYTES` | 8 KiB | `backend/app/infrastructure/analyzers/scanner.py:51` |
+| `MAX_DEPENDENCIES_LISTED` | 500 | `backend/app/infrastructure/analyzers/manifests.py:62` |
+| `GIT_RECENT_COMMITS_LIMIT` (git log `--max-count`) | 20 | `backend/app/infrastructure/analyzers/git_history.py:90` |
+| `GIT_HISTORY_TIMEOUT_SECONDS` | 30초 | `backend/app/infrastructure/analyzers/git_history.py:87` |
+
+의미(보고서 실측): `MAX_FILES` 도달 시 순회 중단 + `truncated=True`(정확히 한도 건이면
+미절단 — P3-2 경계 테스트로 고정), 초과 콘텐츠는 통계 전용(콘텐츠 파싱 없음), 의존성 캡
+초과는 `truncated:true` + 정확한 count. 제외 디렉토리는 이름 기준 임의 깊이 16종 상수
+(`.git` 포함 — P3-2), symlink/junction은 미추적(기록만, 가리키는 방향 무관 — §7.4 결정 4).
+
+**언어 지원 범위** (§7.4 결정 2): 의존성 파싱 baseline 4종 — pyproject.toml(`tomllib`
+`[project]` + optional-dependencies), requirements.txt(비주석·비빈 줄), setup.py(**텍스트
+파싱만 — 실행 금지**), package.json(dependencies/devDependencies/peerDependencies); 존재-only
+생태계 7종(go.mod, Cargo.toml, pom.xml, build.gradle(.kts), Gemfile, composer.json,
+*.csproj) → 매니페스트 PRESENT(경로) + 의존성 UNKNOWN(고정 사유 문구 "ecosystem not in
+initial support scope"). 언어 감지는 확장자 기반 baseline 매핑 19종 + other 버킷(P3-2).
+"실제 보유 레포에서 사용되는 생태계를 먼저 확인해 결정"(DEVELOPMENT_PLAN Phase 3 note)은
+아직 실행 불가다 — `GITHUB_TOKEN` 대기(§8), baseline은 실 레포 확인 시 재검토 가능
+(§7.4 결정 2).
+
+**git 이력 수집 계약** (P3-3/P3-3.1): 읽기 전용 명령만 발급(HEAD·브랜치 쿼리·
+`log --max-count=20` + 빈 저장소 변별 보조 `rev-parse --verify HEAD`/`rev-parse
+--is-inside-work-tree` — P3-3 worker 결정 4), P2-1 runner 소비(`run_git`, cwd=repo_path,
+토큰 미전달). runner는 git 출력을 UTF-8로 디코드한다(`encoding="utf-8"` +
+`errors="replace"` — `backend/app/infrastructure/git/runner.py:146-147`; P3-3.1 수정: 수정
+전 비아스키 커밋 제목에서 호스트 코드페이지(cp949) reader thread 크래시 → 빈 stdout → 거짓
+"최근 커밋 없음" fact가 발생했고, replace는 레거시 인코딩 세이프티넷이다). commit_sha는
+40-hex 검증한다(`_SHA_40_HEX` — git_history.py:103; 형식 불일치 → UNKNOWN, 이상 sha는
+AnalysisRun에 통과 금지). 빈 저장소 → git 사실 4건 `NOT_APPLICABLE`
+(`{"reason":"empty_repository"}`, 오류 아님); detached HEAD → `git.branch`
+`{"state":"DETACHED"}` PRESENT(결정론적 상태 기록, 사실별 격리로 다른 사실 무영향);
+GitNotFoundError → 전체 UNKNOWN.
+
+**5 fixture 검증 요약** (P3-4 보고서 대조표 — tmp_path 합성 트리 + 실 git 로컬 저장소,
+ground truth = 원본 파일/Git 정보의 정확 대조(카운트·경로·문자열 단위)):
+
+| Fixture | ground truth 대조 범위 | run |
+|---|---|---|
+| 1 Python baseline 풀 | 의존성 리터럴 일치(pyproject 3건 / requirements 2건 주석 제거), 테스트·CI·문서 경로 정확, git 커밋 3건의 한국어 제목 왕복 | SUCCEEDED, commit_sha == 실 HEAD |
+| 2 JS/TS 앱 | package.json 세 집합 카운트 정확(dependencies 2 / devDependencies 1 / peerDependencies {}), license ABSENT(확정 부재) vs readme PRESENT | SUCCEEDED |
+| 3 존재-only 생태계 | go.mod/Cargo.toml 2건 PRESENT, dependencies.go/rust UNKNOWN + 고정 사유 문구, UNKNOWN과 ABSENT의 공존 구분 단정 | SUCCEEDED(설계상 UNKNOWN 미강등) |
+| 4 빈 저장소 | git 사실 4건 NOT_APPLICABLE + reason, 스캔 기반 사실 정상(파일 카운트 2·readme PRESENT) | SUCCEEDED, commit_sha=None(§7.4 결정 11) |
+| 5 대용량·특수 파일 | >1MiB·바이너리 NUL·유니코드 이름·중첩 깊이 — oversized_count·binary_count 정확 일치, 유니코드 경로 보존 | SUCCEEDED |
+
+완료 조건 매핑(`docs/DEVELOPMENT_PLAN.md` Phase 3 완료 조건 :102-105): :102 "최소 5개 실제
+또는 Fixture 저장소 분석" = 5 fixture; :103 "원본 파일 및 Git 정보와 결과 대조" = ground
+truth 정확 대조(위 표); :104 "`UNKNOWN`과 `ABSENT` 구분" = fixture 3 공존 단정; :105
+"대용량·특수 파일로 인한 실패 처리" = fixture 5 + P3-2 한도 테스트
+(`test_analysis_limits.py`).
+
+**제약 및 이월** (보고서 Risks 절에서 선별):
+
+- **local_path vs full_name 경로 소 divergence** (P3-4 worker 결정 2): 분석은 `local_path`
+  세그먼트를, P2-3 클론 라우팅은 `full_name` 세그먼트를 쓴다 — 클론 후 GitHub 저장소 이름이
+  변경되면 클론은 새 디렉토리로 갱신하지만 분석은 기존 `local_path`를 본다. MVP 단일 로컬
+  규모에서 수용; 양쪽 모두 세그먼트 검증 + containment 방어가 동일해 보안 차이는 없다.
+- **read_failed 가시성 공백** (P3-4 Risks): 스캐너의 파일별 `read_failed` 제외는 오케스트레이션
+  사실에 별도 surfacing되지 않는다(비매니페스트 읽기 실패는 드문 엣지케이스; 매니페스트 읽기
+  실패는 UNKNOWN fact로 이미 유입된다).
+- **other_extensions/content_excluded_counts 미영속화** (P3-4 Risks): 재평가 기준
+  (확장자별 카운트)·제외 사유 카운트는 본 버전 fact 어휘에 없다(최소 MVP) — Phase 5 평가에서
+  보강 후보이다.
+- **프로덕션 FK PRAGMA 공백** (P3-1 Risks): SQLite `PRAGMA foreign_keys`는 기본 off이고
+  `build_engine`이 설정하지 않는다 — 프로덕션 세션에서 FK 위반이 silently 통과할 수 있다
+  (테스트는 엔진별 PRAGMA ON으로 거부를 검증). 후속 인프라 결정 사항이다.
+- **분석 트리거 API는 Phase 7 이월** (§7.4 결정 1): 본 Phase는 신규 API 엔드포인트가 없다 —
+  `AnalysisRepositoryNotFoundError` → 404 매핑과 "먼저 클론하라" 호출자 책임은 Phase 7 API의
+  몫이다.
+- **SHA-256 저장소 head UNKNOWN** (P3-3 Risks): 40-hex만 검증한다 — 64-hex(SHA-256, 드묾)는
+  head 사실 `invalid_head_sha` UNKNOWN이며 다른 git 사실은 무영향이다(사실별 격리).
+
+**테스트 전략 요약** (P3-1–P3-4 보고서): 단위 테스트(tmp_path 합성 트리) + 통합 테스트(실 git
+로컬 픽스처) 관행 — 네트워크 0·실 토큰 0·저장소 코드 실행 0(setup.py 텍스트 파싱 trap
+테스트, 스캐너 trap 파일 테스트, AST import 가드: 표준 라이브러리 + tomllib만 — 신규 의존성
+0). Phase 3 신규: P3-1 21건 + P3-2 52건(49 passed + 3 skipped — symlink OS 거부, junction
+테스트 2건이 대체) + P3-3 120건 + P3-3.1 3건 + P3-4 23건(단위 18 + 통합 5); 최종 전역
+스위트는 `409 passed, 4 skipped`(P3-4 실측), 커맨드 계약 전부 exit 0이다.
+
 ## 인용 출처
 
 | 출처 | 용도 |
@@ -416,6 +565,11 @@ skip이다(WinError 1314 실측 — 스펙 허용 경로, P2-1 보고서).
 | `.orca/state/reports/task_ae57372dc1b3-implementer.md` (P2-1) | §9 git runner 계약(env 토큰 주입·스크러빙·timeout 상수), workspace 경로 검증, fullmatch 근거, symlink skip |
 | `.orca/state/reports/task_208b5900b434-implementer.md` (P2-2) | §9 UI 동작(클론 버튼·클론됨 배지·실패 재시도·요약), 클론 상태 영속화 없음 |
 | `.orca/state/reports/task_e1f54a084a72-implementer.md` (P2-3) | §9 클론 서비스/API 계약, 오류 분류 순서 근거(D2), 엣지 계약, workspace 루트 해석(D5), 한계 Risks |
+| `.orca/state/reports/task_7e86d493e09e-implementer.md` (P3-1, commit `b916bb1`) | §10 영속화 헬퍼 3종(per-call commit), 프로덕션 FK PRAGMA 공백 Risks, commit_sha nullable ruling(§7.4 결정 11) |
+| `.orca/state/reports/task_f357fa26174f-implementer.md` (P3-2, commit `300fcb1`) | §10 ScanResult 출력 shape, 한도 상수·제외 16종·언어 매핑 19종, 절단 경계 테스트, 테스트 전략 |
+| `.orca/state/reports/task_c0fa82fbce0f-implementer.md` (P3-3, commit `070a58a`) | §10 FactCandidate 계약(worker 결정 1), git 이력 수집 계약, 언어 지원 범위(존재-only 7종), SHA-256 head UNKNOWN Risks |
+| `.orca/state/reports/task_129504cbb97d-implementer.md` (P3-3.1, commit `c69c677`) | §10 runner UTF-8 디코딩 수정(`encoding`/`errors`), 거짓 "최근 커밋 없음" fact 기제, replace 세이프티넷 근거 |
+| `.orca/state/reports/task_675ed3267767-implementer.md` (P3-4, commit `3ad28b7`) | §10 status 매핑(FAILED 3경로/PARTIALLY_SUCCEEDED), 5 fixture 대조표, 제약·이월 Risks(local_path divergence 등) |
 | `.github/workflows/ci.yml` | workflow 원문(job/step 이름, 버전, cache) |
 | `.env.example`, `frontend/.env.example`, `frontend/package.json` | 키 구조, scripts(`dev`/`build`/`lint`/`test`) |
 | `AGENTS.md` | 안전 규칙(토큰 비노출) |
