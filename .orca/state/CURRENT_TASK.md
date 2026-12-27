@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P8-3 (in progress)
-- **Dispatch ID (runtime hint, machine-local):** ctx_c7ffc8c976dd
-- **Title:** Phase 8-3: LLM 의미론적 유사성 — PURPOSE_SIMILARITY (작업 4-5 — 목적 비교 + 의미적 유사성)
-- **Role:** implementer (application 비교 LLM 계층 wave — domain/api/frontend/docs/migration 무접촉)
-- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p8-3-llm-semantic-similarity.md`)
-- **Acceptance criteria:** evaluation 미러 모듈(prompts/schemas/validation/execution — context builder 위치 워커 결정) — DB/session/영속화/logging 0(client 주입, import grep 증명); 고정 system prompt + context-as-data(§10 — excerpt/content_hash 제외 pin 테스트); COMPARISON_PROMPT_VERSION + bump 규율(prompt_version 컬럼 gap 관측 오너 큐); 엄격 schema(score int|None ge0 le100/evidence_ids ≥1/confidence_label 분리 — score/confidence 분리 규율); pair-aware validation(양측 grounding union + side 귀속 run/repository 검증 — 위조/cross-side/cross-run 전체 거부); grounding precondition ValueError unwrapped; skip: precondition=`no_citable_evidence` 재사용/LLM deferred=신규 코드(오너 등급)=행 미기록; PURPOSE_SIMILARITY만 생성 pin; 테스트 green — 787+4+신규 정밀 일치; backend 커맨드 계약 4종 exit 0; 오염 python 스캔 0+양성 대조; ruling 상수 보고서 기록+P8-4 handoff 노트
-- **Relevant context:** evaluation 파이프라인 실측 선례(prompts.py:9-13/:30-35, context.py:174-193/:449-450, schemas.py:35-81, validation.py:62-158, execution.py:65-132/:135-142/:32, limits.py 순수 상수), documentation grounding = documentation category(GITHUB_METADATA 행 category="structure" :169 — purpose grounding 무관), Repository description 컬럼(repositories/models.py:45 — _repository_section 발명 금지 Option A), P8-2 handoff(ComparisonDimensionResult struct 재사용/skip 어휘/dependencies shared_members), R5 = 서비스 계층 게이트 해석(API llm_enabled/llm_model 409 = P8-5 스코프), 오염 스캐너 PYTHONIOENCODING=utf-8(cp949 crash 교훈), 스펙 사전 스캔 자기 유입 CJK 적발 선례(P8-1/P8-2/P8-3 동일 패턴)
-- **Report:** `.orca/state/reports/task_e489bbdd698f-implementer.md` 예정 (ruling 상수 실제 값 표 + 신규 skip 코드 verbatim + prompt_version gap 관측 + P8-4 handoff 노트 필수)
+- **Task ID (runtime hint, machine-local):** P8-4 (in progress)
+- **Dispatch ID (runtime hint, machine-local):** ctx_da4c3455fdd6
+- **Title:** Phase 8-4: 오케스트레이션 + 영속화 — relation 조립 (작업 6 — 비교 오케스트레이션 + relation 영속화 + POSSIBLE_DUPLICATE 파생)
+- **Role:** implementer (application services 비교 wave — domain/api/frontend/docs/migration 무접촉)
+- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p8-4-orchestration-persistence.md`)
+- **Acceptance criteria:** comparison_orchestration + comparison_persistence pair(명명 미러) — session caller owns + llm_client 주입(생성 P8-5); 가드(자기 쌍/자기 run ValueError + run/repository id quoting) + 쌍 정규화(UUID 문자열 순서 canonical — (A,B)/(B,A) 동일 키) + run 해석 ruling(terminal 비FAILED {SUCCEEDED, PARTIALLY_SUCCEEDED} 최신 `(started_at,id)` DESC — 오너 등급; no-run = 전 차원 스킵 정직 보류); 조립(결정론적 compare_runs → purpose precondition purpose_grounding 양측 non-empty → semantic execute → is_deferred_judgement → 파생 → 영속화 단일 commit); **atomicity(commit 전 in-memory — 모든 실패 zero rows + 전파 — 오너 등급)**; POSSIBLE_DUPLICATE 파생 제약(언어 전용 금지 pin + purpose grounding 필수 + evidence 비어있지 않음 + 임계값 워커 제안 오너 등급); 프리체크(pair+type triple 충돌 = 명확 오류 run-id quoting + IntegrityError backstop); 완전형 run↔repository 검증 후보 결정 기록; 테스트 green — 842+4+신규 정밀 일치; backend 커맨드 계약 4종 exit 0; 오염 python 스캔 0+양성 대조; ruling 상수 보고서 기록+P8-5 handoff 노트
+- **Relevant context:** reevaluate_repository 템플릿(evaluation_orchestration — client 주입 + 정직 흐름 "never attempt evaluation on a failed analysis" + _load_facts/_load_evidence(session, run_id)), AnalysisRepositoryNotFoundError 재사용(단일 출처 — P7-2 W-1), persistence pair 명명(save_*/list_*) + tmp_path sqlite fixture 패턴(test_analysis_persistence — FK pragma listener), run status 5값(:66)/terminal 3값(:69-71), (started_at,id) DESC 관행(analysis.py:258), P8-2/P8-3 handoff 소비(ComparisonDimensionResult→컬럼 매핑/skip 조립 shape/zero-row 오류 매핑/shared_members 파생 입력/완전형 검증 후보), P8-1 ruling 1-6 계승(정규화/dedup 프리체크/자기 쌍 가드/언어 전용 금지), 오염 스캔 6-range 사각지대 보완 = 비한글 codepoint 전수 덤프 선례(P8-4 스펙 사전 스캔)
+- **Report:** `.orca/state/reports/task_a51943666731-implementer.md` 예정 (ruling 상수 실제 값 표 + 파생 규칙 제안 근거 + 오너 등급 4건 기록 + P8-5 handoff 노트(오류→HTTP 매핑/반환 shape/list helper) 필수)
 
 The Coordinator updates this file when a task becomes active and clears it when the task is
 complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
