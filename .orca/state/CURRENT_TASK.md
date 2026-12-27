@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** 없음 — Phase 5 완료, Phase 6 킥오프 준비 중
-- **Dispatch ID (runtime hint, machine-local):** 없음 (P5-7 QA ctx_6c7709610465 릴리스 완료)
-- **Title:** Phase 5 완료 — 체크포인트 진행 중 (PROJECT_CONTEXT §7.6 + §1 갱신, push + CI 관측 대기)
-- **Role:** Coordinator
-- **Status:** CHECKPOINT 완료 — P5-7 QA APPROVED(f3ec7c0) + §7.6 결정 14건(9bd16aa) + push(f27c83e..9bd16aa) + CI run 52104222085 green(595+2 보완 일치). 다음: Phase 6 DEVELOPMENT_PLAN :154-173 Wave 설계 + 신규 run 생성
-- **Acceptance criteria:** Phase 5 체크포인트 — push + CI green + 오너 보고서 전달(세션 보고로 완료)
-- **Relevant context:** 전 스택 593+4/76/76 기준선. Phase 6 후보 이월: R2 rule-2/5 검증, httpx2, FK PRAGMA, _utf8_executor, read_failed, other_extensions, script.py.mako, jsdom/testing-library
-- **Report:** Phase 5 전체 보고서 `.orca/state/reports/`(P5-1~P5-7 7건) 커밋 완료
+- **Task ID (runtime hint, machine-local):** P6-1 (in progress)
+- **Dispatch ID (runtime hint, machine-local):** ctx_d27e2260249f
+- **Title:** Phase 6-1: Recommendation/UserDecision 도메인 모델 + 마이그레이션
+- **Role:** implementer
+- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p6-1-domain.md`, run_261df89b990f)
+- **Acceptance criteria:** recommendations/user_decisions 테이블 + 6종 카테고리 어휘 + confidence 상수; 단일 마이그레이션(023842aaa24a 이후) round trip 실증; env.py 등록; 신규 테스트; 커맨드 계약 4종 exit 0 (기준선 593+4 + 신규)
+- **Relevant context:** DATA_MODEL :104-137, :171-173, :183. Wave: P6-1→P6-2(평가 프로필)→P6-3(추천 정책)→P6-4(저장/오케스트레이션)→P6-5(결정 서비스)→P6-6(명세서 MD)→P6-7(문서)→P6-8(QA). 이월: R2 rule-2는 P6-2 어휘 선행, rule-5는 P6-3/P6-4 신규 코드에 적용 판단
+- **Report:** `.orca/state/reports/` — implementer 보고서 예정
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they

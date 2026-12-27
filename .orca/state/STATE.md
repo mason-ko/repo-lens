@@ -15,7 +15,7 @@
 
 ## Active work
 - **Phase 5 complete** — QA APPROVED(P5-7, f3ec7c0, blocking 0): 전 스택 593+4/76/76 정확 일치, 안전 감사 위반 0, 평가/Evidence 규율 위반 0, 완료 조건 :148/:149/:150/:152 충족 + :147/:151 오너 대기 정직 기록, §12 사실 스팟체크 전부 일치, 오염 0건(33파일), 크로스-phase 일관성 위반 0. 체크포인트: PROJECT_CONTEXT §7.6 결정 14건 기록 + §1 갱신(Phase 5 complete)
-- **Phase 6 다음**: 킥오프 — DEVELOPMENT_PLAN Phase 6(:154-173) 읽기·Wave 구조 설계·신규 Orca run 생성·Wave 1 스펙. 체크포인트 push 후 CI 관측 기록 필요(다음 state 갱신에 병기)
+- **Phase 6 킥오프 진행 중** — run_261df89b990f 생성, Wave 8태스크 설계 완료, P6-1 디스패치(ctx_d27e2260249f) 실행 중. CI 관측 기록 완료(8b0350b)
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
@@ -28,8 +28,9 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- Phase 5 체크포인트 **완료** — push(f27c83e..9bd16aa) + CI run 52104222085 green 관측·기록
-- Phase 6 킥오프: DEVELOPMENT_PLAN :154-173(작업 목록·완료 조건) 읽기 + Wave 구조 설계 + 신규 Orca run 생성 + Wave 1 스펙 작성·디스패치. 후보 이월: rule-2/rule-5 검증 전용 후속 태스크(R2), httpx2 재평가, 프로덕션 FK PRAGMA, _utf8_executor 정리, read_failed 가시성, other_extensions 미영속화, script.py.mako, jsdom/testing-library
+- Phase 5 체크포인트 **완료** — push(f27c83e..9bd16aa) + CI run 52104222085 green 관측·기록(8b0350b)
+- **P6-1 워커 대기 중** (ctx_d27e2260249f, run_261df89b990f): Recommendation/UserDecision 도메인 모델 + 단일 마이그레이션 — worker_done 시 settlement cycle (독립 pytest 재실행 + round trip 재검증 + 오염 스캔 + ruling adjudication)
+- Phase 6 Wave 설계 완료: P6-1(도메인) → P6-2(평가 프로필 — R2 rule-2 어휘 선행) → P6-3(추천 정책 FR-06/07) → P6-4(추천 저장/오케스트레이션 :157) → P6-5(결정 서비스 :160) → P6-6(개선 명세서 MD FR-11) → P6-7(문서 §13) → P6-8(QA). 이월 반영: rule-5 최소 관련성 검증은 P6-3/P6-4 신규 코드에 적용 판단, model_identifier ""는 Phase 7 유지. 잔여 계승: httpx2 재평가, 프로덕션 FK PRAGMA, _utf8_executor 정리, read_failed 가시성, other_extensions 미영속화, script.py.mako, jsdom/testing-library
 - 오너 보고서 체크포인트 전달 항목: (1) 완료 조건 :147/:151 — 로컬 LLM 엔드포인트 필요(GITHUB_TOKEN과 동일 등급 오너 대기) (2) §7.3 DATA_MODEL gap(clone-job/error) + fact_key 수준 조인 정밀도 (3) GITHUB_METADATA category ruling (4) R3 missing_information_json 편차 + R2 rule-2/5 보류 검토 요청
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
