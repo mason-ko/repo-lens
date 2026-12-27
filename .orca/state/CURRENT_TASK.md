@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P7-5 (in progress)
-- **Dispatch ID (runtime hint, machine-local):** ctx_7d41e0c36974
-- **Title:** Phase 7-5: Dashboard + Explorer 내비 + Repository Detail 화면
+- **Task ID (runtime hint, machine-local):** P7-6 (in progress)
+- **Dispatch ID (runtime hint, machine-local):** ctx_f51c4234715c
+- **Title:** Phase 7-6: Evaluation Review + Evidence Explorer 화면 (criterion-Evidence 연결)
 - **Role:** implementer
-- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p7-5-screens.md`)
-- **Acceptance criteria:** frontend 커맨드 계약 4종 exit 0 (baseline 102 + 신규 ~20-28건); Dashboard 정직 버전(aggregate 엔드포인트 발명 금지); Detail runs DESC/facts ASC passthrough + availability 배지 규율(§7.4); 재평가 트리거 409 verbatim+Settings 가이던스/FAILED 200 성공 경로; backend 무접촉(731+4 불변)
-- **Relevant context:** StateViews/클라이언트 5종/fixtures builder 재사용 (P7-4 기반), Page/View/Helpers 분리 + options factory + renderToStaticMarkup 관행, Explorer 기존 테스트 최소 갱신 허용(행 기록), placeholder 2종만 교체
-- **Report:** `.orca/state/reports/task_63e60bcf790a-implementer.md` 예정 (availability 규율 증명 + 409/502 verbatim 표시 증명 필수)
+- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p7-6-evaluation-evidence.md`)
+- **Acceptance criteria:** frontend 커맨드 계약 4종 exit 0 (baseline 147 + 신규 ~20-30건); api/evidence.ts 신규 이식 (contract-pinned, EvidenceOut 12필드); score null "보류" 배지 (0 치환 금지 pin); evidence_ids→하이라이트 링크 + 미발견 정직 노트; recommendation 정직 null 상태; backend 무접촉 (731+4 불변)
+- **Relevant context:** observation/excerpt는 untrusted 데이터 — React 텍스트 렌더만 (dangerouslySetInnerHTML 금지), validate mutation 요약행 관행 (P7-5 W-9 미러), 필터 UI는 P7-8 (클라이언트 파라미터 준비만), 명세서 버튼 없음 (Flow D는 P7-7)
+- **Report:** `.orca/state/reports/task_9466fcf62604-implementer.md` 예정 (score 보류 증명 + 정직 상태 3종 증명 필수)
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
