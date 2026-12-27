@@ -14,19 +14,22 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- Phase 3 Wave 1 병렬 디스패치: P3-1 Analysis 도메인+마이그레이션+영속화 ∥ P3-2 스캐너 코어(트리·통계·언어·한도) — 파일 트리 분리
+- Phase 3 Wave 1: P3-2 스캐너 코어(트리·통계·언어·한도) 진행 중 — P3-1 settlement 완료(b916bb1, subset 21 tests + alembic current=head + scoped ruff 독립 검증)
 - Wave 예정: P3-3 탐지기+git 이력 → P3-4 서비스 오케스트레이션+5 fixture 검증 → P3-5 문서 → P3-6 QA 게이트
 
 ## Blockers / decisions
 - 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 (1) Phase 1 실계정 sync (2) Phase 2 실계정 clone+update 멱등 (3) "실제 보유 레포 생태계 확인"에 따른 Phase 3 언어 지원 범위 확정 (§7.4 결정 2 baseline: Python+JS/TS 우선, 타 생태계는 매니페스트 존재 탐지만 → 의존성 UNKNOWN)
 - §7.4 결정 10건 기록(64a9d3b): API 엔드포인트 없음(Phase 7 이월), availability 규율(ABSENT=확실한 부재 / UNKNOWN=수집 실패·한도·미지원 / 실패를 부재로 취급 금지), 한도 상수(1MiB/10,000파일/제외 디렉토리/symlink 미추적), git 이력은 P2-1 runner 읽기 전용, 동기 실행+§8 status 부분집합, category 9종
 - 제품 오너 전달 대기 항목: §7.3 DATA_MODEL gap(clone-job/error 엔티티), Phase 3 언어 범위 재확신 시점
+- P3-1 settlement에서 계승할 계약 노트: (1) P3-4는 동기 흐름에서 run을 `status="RUNNING"`으로 생성해야 함(finish는 RUNNING 소스만 허용) (2) commit_sha 형식(40 hex) 검증은 P3-3 git 이력 수집기 책임 (3) 프로덕션 FK PRAGMA 공백(SQLite 기본 off, build_engine 무접촉) — Phase 4 후보 이월, 테스트는 엔진별 PRAGMA ON
+- P3-1 편차 2건 수락: alembic/env.py registration import 1줄(P1-1 선례, alembic check 정합 증명) / utc_now_naive cross-domain import(단일 시계 정의 보존) — worker 결정 11건 전부 수락, commit_sha nullable ruling 반영(결정 11, f4e8a9d)
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
 - P3-1/P3-2 settlement(보고서 검증 → 독립 재실행 → 커밋) → P3-3 스펙·디스패치 → P3-4 → 문서 → QA → Phase 3 체크포인트
 
 ## Recent completed work
+- 2026-12-27: P3-1 settlement (b916bb1) — Analysis 도메인+마이그레이션 2fa00e246106+영속화 헬퍼 7파일, subset pytest 21 passed + alembic upgrade/downgrade round trip + scoped ruff 독립 검증, 오염 0건, 편차 2건 수락(env.py registration / utc_now_naive import), worker 결정 11건 수락
 - 2026-12-27: Phase 2 완료 — QA APPROVED(2619787) + push(04bab0b..2fcc97d) + CI run 52085870322 green(pytest 194 passed **0 skipped** — symlink 테스트 CI ubuntu 실실행 통과, vitest 76/76, build ✓)
 - 2026-12-27: P2-5 QA settlement — 발견 8건 비차단 기록, 발견 6(subprocess 키워드 범위) 수락: 실행은 runner.py:127 전용 실증
 - 2026-12-27: P2-4 (8c27d68)·P2-3 (3b8e927)·P2-1 (ebeebdd)·P2-2 (9536870) settlement — Phase 2 Wave 1–4 완료
