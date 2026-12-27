@@ -39,7 +39,7 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- **Phase 7 체크포인트 진행 중** (Coordinator 직행) — QA settlement 완료 다음 순서: PROJECT_CONTEXT §7.8 결정 기록(QA 목록 초안 15건 입력) + §1 갱신(Phase 7 complete) → 체크포인트 커밋 → push(미푸시 누적분 — 마지막 push 6c22c84 이후) → CI 관측 → STATE 체크포인트 기록 + CURRENT_TASK 갱신 → 오너 보고서 → **Phase 8 (Repository Comparison) 착수** — Wave 계획 전체는 Active work 참조
+- **Phase 7 체크포인트 완료** — §7.8 결정 기록 15건 + §1 갱신 `a090828`, push `6c22c84..a090828` (22커밋) 성공, CI run 52127285640 **green (20/20 steps — backend ruff+pytest / frontend lint+test+build)**, 오너 보고서 전달. **다음: Phase 8 (Repository Comparison) 착수** — DEVELOPMENT_PLAN Phase 8 작업 정의 확인 → Wave 계획 → P8-1 spec → 디스패치 — Wave 계획 전체는 Active work 참조
 - Phase 6 Wave **전부 완료**: P6-1(f759805) → P6-2(54c713f) → P6-3(1994f7e) → P6-4(baae728) → P6-5(c8ad6fb) → P6-6(b082027) → P6-7(b23fa7e) → P6-8 QA APPROVED(e8fc1d2). 기준선 593+4→673+4(+80), frontend 76/76 불변
 - 오너 보고서 체크포인트 전달 항목(Phase 6 누적): (1) rule-5 2차 이연 + criterion↔fact affinity 매핑 결정 필요(§7.7 결정 3 — 필수 노출) (2) R-P3/R-P4 ruling 상수 검토(§7.7 결정 4) (3) 인용 체인 드리프트 — "7.4 decision 6 (generous schema)" 대응 엔트리 추가/재번호화 재량(§7.7 결정 12) (4) 완료 조건 :147/:151 로컬 LLM 엔드포인트 + GITHUB_TOKEN 실계정(동일 등급 오너 대기) (5) §7.3 DATA_MODEL gap + fact_key 수준 조인 정밀도 (6) GITHUB_METADATA category ruling (7) R3 missing_information_json 편차 (8) NC-4 FK PRAGMA/NC-6 criterion 정규화/NC-1 문서 패스 후보
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
