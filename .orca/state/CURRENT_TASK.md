@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P5-6 ( upcoming — 스펙 작성 중)
+- **Task ID (runtime hint, machine-local):** P5-7 ( upcoming — 디스패치 직전)
 - **Dispatch ID (runtime hint, machine-local):** TBD
-- **Title:** Phase 5-6: DEVELOPMENT.md §12 문서화 (LLM Adapter 및 Evaluation)
-- **Role:** implementer (docs)
-- **Status:** SPEC_WRITING — P5-5 완료 (0f39285), Phase 5 구현 작업 전부 settlement, 문서화 판정(P4-5 §11 선례)
-- **Acceptance criteria:** §12 pure insertion(기존 섹션 무수정), 인용 대조표 행 추가, 사실 기준 준수(모든 수치·명령은 보고서/결정 기록 인용), 오염 scan 0건
-- **Relevant context:** P5-1~P5-5 완료 (593+4 기준선). DEVELOPMENT.md §8-§11 phase 섹션 선례, §인용 출처 표, P4-5 보고서(c8aed06) 선례
-- **Report:** `.orca/state/reports/` — implementer 보고서 예정
+- **Title:** Phase 5-7: QA 게이트 — 전 스택 검증 + 안전 감사 + 평가 규율 확인
+- **Role:** QA
+- **Status:** SPEC_WRITING — P5-6 완료 (b6572ec), QA 스펙 작성 완료 (`.orca/tmp/spec-p5-7-qa.md`), 디스패치 직전
+- **Acceptance criteria:** 커맨드 계약 8건 exit 0(backend 593+4 / frontend 76 기대), 안전 감사 위반 0, 평가/Evidence 규율 위반 0, 완료 조건 :147-152 검증 경로 확인(:147/:151 오너 대기 정직성), §12 사실 스팟체크, 오염 0건, verdict 판정
+- **Relevant context:** P5-1~P5-6 완료 (593+4 기준선). P3-6(task_7cd339250e5c)/P4-6(e3a903c) QA 선례 미러. 체크포인트는 QA 통과 후
+- **Report:** `.orca/state/reports/` — qa 보고서 예정
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they

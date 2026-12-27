@@ -14,8 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 5-5 complete** — 결과 저장 및 재평가 (0f39285): Evaluation 도메인 모델(DATA_MODEL :87-101 항목별 1행, R3 missing_information_json/R4 grade 편차 docstring 기록) + save_evaluation_result/list_evaluations + reevaluate_repository(run_analysis+execute_evaluation 조립, append-only 새 AnalysisRun, prompt_version/model_identifier 기록) + 마이그레이션 023842aaa24a(round trip+check 실측), 19 tests(593+4 full suite, baseline 574+4 preserved)
-- **Phase 5 다음**: 완료 경로 — (1) DEVELOPMENT.md §12 "Evaluation (Phase 5)" 문서화 판정(P4-5 §11 선례) (2) QA 게이트(P4-6/P3-6 패턴) (3) 체크포인트: PROJECT_CONTEXT §7.6 Phase 5 결정 기록(R1-R5 + 워커 ruling들) + §1 갱신 + push(미푸시: 2f2b6c7 이후 전량) + 오너 보고서
+- **Phase 5-6 complete** — DEVELOPMENT.md §12 문서화 (b6572ec): §12 "LLM Adapter 및 Evaluation (Phase 5)" pure insertion(+262/-0, §12 블록 255행 + 대조표 7행, 데이터 26→33행), 인용 수치 전부 실측(config.py :34-39/.env.example :14-22/main.py :44-50 행번호 스팟체크 일치, pytest 593+4 직접 관측, 커밋 해시 5건 확인), 오염 0건
+- **Phase 5 다음**: (1) P5-7 QA 게이트(P4-6/P3-6 패턴 — 전 스택 커맨드 계약 8건, 안전 감사, 완료 조건 :147-152 검증 경로, §12 사실 스팟체크, 오염) (2) 체크포인트: PROJECT_CONTEXT §7.6 Phase 5 결정 기록(R1-R5 + 워커 ruling들) + §1 갱신 + push(미푸시: 2f2b6c7 이후 전량) + 오너 보고서
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
@@ -28,11 +28,13 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- Phase 5 완료 경로 착수: (1) DEVELOPMENT.md §12 문서화 판정(P4-5 선례 — §11 Evidence Engine 추가됨) (2) QA 게이트 디스패치(전 스택 커맨드 계약 + 안전 감사 + Evidence/평가 규율 + 완료 조건 :143-149 검증) (3) 체크포인트 — PROJECT_CONTEXT §7.6 기록(R1-R5+워커 ruling 일괄) + §1 갱신 + push(2f2b6c7..현재 전량 미푸시) + 오너 보고서(5-repo 완료 조건 로컬 LLM 필요 + DATA_MODEL fact_key gap + GITHUB_METADATA ruling)
+- P5-7 QA 게이트 디스패치: 전 스택 커맨드 계약 8건 exit 0(backend 4: 593+4 기대, frontend 4: 76/76 기대) + 안전 감사 + Evidence/평가 규율 위반 0 + 완료 조건 :147-152 검증 경로(:147/:151 오너 대기 정직성 확인) + §12 사실 스팟체크 + 오염 스캔(P4-6 패턴 미러)
+- QA 통과 후 체크포인트: PROJECT_CONTEXT §7.6 기록(R1-R5+워커 ruling 일괄) + §1 갱신 + push(2f2b6c7..현재 전량 미푸시) + 오너 보고서(5-repo 완료 조건 로컬 LLM 필요 + DATA_MODEL fact_key gap + GITHUB_METADATA ruling)
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: **Phase 5-6 settlement** (b6572ec) — DEVELOPMENT.md §12 "LLM Adapter 및 Evaluation (Phase 5)" pure insertion(+262/-0: §12 블록 255행 + 인용 대조표 7행, 데이터 26→33행, hunk 2건), H2 12→13·H3 4→8, 인용 실측(Coordinator 스팟체크: config.py :34-39·.env.example :14-22·main.py :25/:44-50·client.py :77·execution.py :65/:135·evaluation_persistence.py :60/:117·context.py :422-423·test_llm_adapter.py :287/:355 전부 일치), pytest 593+4 독립 재실행 일치·Phase 5 104건 합산 일치(20+22+20+8+15+10+9), git diff --check 클린, 오염 0건(전체 파일+보고서+추가분), worker 결정 9건 전부 수락(H3 골격·제목 원문·대조표 행 구성·완료조건 매핑 위치·분량 편차 보고·표현 정밀화·행번호 HEAD 미기재·STATE.md 비인용·보고서 경로), 완료 조건 :147/:151 오너 대기 정직 기록(충족 주장 없음)
 - 2026-12-27: **Phase 5-5 settlement** (0f39285) — 결과 저장 및 재평가: Evaluation 도메인 모델(DATA_MODEL :87-101 대응, R3/R4 편차 docstring) + save_evaluation_result/list_evaluations(호출당 1 커밋) + reevaluate_repository(run_analysis/execute_evaluation 조립, FAILED·빈 evidence 생략, EvaluationExecutionError 무포장 전파) + 마이그레이션 023842aaa24a(Coordinator 독립 round trip+check 재검증), 19 tests(593+4 full suite 독립 재실행 일치, baseline 574+4 preserved), worker 결정 9건 전부 수락(R3 nullable 해석, (created_at,id)/(category,fact_key) 결정론적 정렬, rollback 후 ReevaluationError, repository 가드 없음, run 재부착, criterion String(64), env.py 주석 갱신, caplog 전제 실측), 오염 0건(소스 7파일+보고서 스캔 클린). **Ruling**: model_identifier "" 경계는 계약 문자 그대로 수용 → Phase 7 트리거 설정 검증으로 수렴(체크포인트 기록)
 - 2026-12-27: **Phase 5-4 settlement** (e875439) — 평가 항목별 실행 오케스트레이션(execute_evaluation 6단계: context→messages→LLM→schema→validation→prompt_version 기록) + 판단 보류 처리(has_deferred_judgement/get_limitations_summary/get_missing_information_summary) + EvaluationExecutionError 래핑, 15 tests(574+4 full suite, baseline 559+4 preserved), worker 결정 10건 수락(__init__.py export, ValidationError catch, dead import 제거, sorted(set) 결정론적 순서, evaluation 변수명, ChatCompletionResponse import 경로, 예외 tuple 명시, prompt_version 성공 시만 기록, MagicMock spec, 예외 메시지 contract 그대로), 오염 0건. **Scope flags**: rule-2/rule-5 validation 이월, model_identifier 기록 이월
 - 2026-12-27: **Phase 5-3 settlement** (930b244) — Pydantic 출력 스키마(EvaluationCriterion/EvaluationResult) + Evidence ID 참조 검증(존재/Repository/AnalysisRun 격리), str↔UUID normalization(worker decision 2, context.py:161 근거), 28 tests(559+4 full suite, baseline 531+4 preserved), worker 결정 6건 수락(__init__.py export 추가, str↔UUID normalization, English docstrings, extra fields ignored, in-memory fixtures, ruff auto-fixes), 오염 0건
