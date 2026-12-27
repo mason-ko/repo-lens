@@ -547,6 +547,230 @@ truth 정확 대조(위 표); :104 "`UNKNOWN`과 `ABSENT` 구분" = fixture 3 �
 테스트 2건이 대체) + P3-3 120건 + P3-3.1 3건 + P3-4 23건(단위 18 + 통합 5); 최종 전역
 스위트는 `409 passed, 4 skipped`(P3-4 실측), 커맨드 계약 전부 exit 0이다.
 
+## 11. Evidence Engine (Phase 4)
+
+Phase 4(Evidence Engine) 구현 사실·검증 결과 참조이다 — 목표는 "수집한 사실을 검증
+가능한 Evidence로 저장"이다(`docs/DEVELOPMENT_PLAN.md` :111). **이 Phase부터 사용자
+도달 가능 API 진입점이 있다**: lookup·validate 엔드포인트 2종(§7.5 결정 10 API
+shape(:159) — DEVELOPMENT_PLAN Phase 4 작업 7-8), 분석 트리거 API/UI는 계속
+Phase 7 이월이다(§7.4 결정 1 계승). 완료 조건 4건(:123-127) 요약 — :124 "모든
+주요 Fact에 출처가 연결됨", :125 "파일 근거가 실제 파일에서 재확인 가능", :126
+"잘못된 경로·줄 범위 거부", :127 "분석 실행 간 근거가 섞이지 않음"; 항목별 검증은
+§11.4 대조표에 있다. 전제: §2–§3 부트스트랩, §8–§9 목록·클론, §10 분석 완료 —
+Evidence는 `local_path`가 non-null인 로컬 클론의 `run_analysis` 수명주기 안에
+발급된다(§7.5 결정 5 issuance integration(:154)). 이 절의 모든 사실은
+P4-1/P4-2/P4-3/P4-4 보고서, `docs/PROJECT_CONTEXT.md` §7.5(Phase 4 통합 결정,
+2026-12-27), `docs/DATA_MODEL.md` §2 Evidence(:68-85), AGENTS.md 안전 규칙의
+인용이다 — 보고서 출처는 문서 끝 §인용 출처 표에 통합한다.
+
+### 11.1 Evidence 도메인 모델
+
+`Evidence`는 DATA_MODEL §2(:72-83)의 12필드를 그대로 따르며 스키마 추가가 금지되어
+있다(§7.5 결정 2(:151) — 태스크 텍스트의 "13종"은 "필드:" 헤더 행 포함 오기로,
+P4-1 worker 결정 1이 DATA_MODEL 열거 12종으로 ruling). 핵심 계약(필드 나열 대신):
+
+- **source_type 5종**(`GITHUB_METADATA`/`GIT_HISTORY`/`FILE`/`MANIFEST`/
+  `STATIC_ANALYSIS` — DATA_MODEL :76): 상수 `EVIDENCE_SOURCE_TYPES`
+  (`backend/app/domain/evidence/models.py:47`) + app 레이어 fast-fail 검증
+  (스키마 CHECK 없음 — P3-1 관행).
+- **validity_status 3종**(`VALID`/`STALE`/`UNAVAILABLE` — DATA_MODEL :83):
+  `EVIDENCE_VALIDITY_STATUSES`(models.py:58) — 발급 행은 전부 VALID로 시작하고
+  STALE/UNAVAILABLE는 재검증 가능(§7.5 결정 7 lifecycle(:156) — §11.3).
+- **category 어휘 공유**: analysis 도메인의 `validate_category`를 재수출(복사
+  아님) — `FACT_CATEGORIES` 9종(`backend/app/domain/analysis/models.py:48`)이
+  fact↔evidence 단일 집합이다(§7.5 결정 3(:152)). `fact_key` 컬럼은 없어 연결은
+  category 수준 `(analysis_run_id, category)`이고 사실 단위 precision은 DATA_MODEL
+  갭으로 flag되어 오너 검토 대기이다(§7.3 선례: 갭은 flag, silent patch 없음).
+- **content_hash/excerpt/locator 규율**: `content_hash` nullable — 발급 시점
+  원시 바이트의 sha256 hex 64자(FILE/MANIFEST grounding만, 결정 7(:156));
+  `excerpt` nullable — 2048바이트 상한(`EVIDENCE_EXCERPT_MAX_BYTES`,
+  models.py:64; UTF-8 바이트 기준, 초과 fast-fail·silent 절단 금지 — 결정
+  8(:157)); `locator_json` nullable — line range는 1-based inclusive
+  `{line_start, line_end}`로 발급 시 결정론적으로 파생 가능한 경우에만 설정된다
+  (`validate_locator` shape guard — models.py:103; 줄 번호 발명 금지 — AGENTS.md).
+- **일관성·ID·append-only**: run과 repository가 동일 저장소를 가리킨다는 규칙
+  (DATA_MODEL :85)의 런타임 가드는 영속화 측 `issue_evidence`
+  (`backend/app/application/services/evidence_persistence.py:68` — 불일치 시 DB
+  touch 이전 ValueError) + FK 2종이다(결정 2). ID는 서버 발급 UUID4이고
+  클라이언트 공급은 영구 금지다(결정 4(:153) — DATA_MODEL :181 위조·조작 방지).
+  unique 제약은 없다(append-only) + lookup index `(analysis_run_id, category)`
+  (models.py:160-166; 결정 10 lookup 필터 지원).
+
+영속화 헬퍼 4종(`issue_evidence`/`set_validity_status`/`get_evidence`/
+`list_evidence` — evidence_persistence.py:68/124/143/148, per-call commit, P3-1
+관행 미러)와 마이그레이션 1건(`ad7dcf45b38f` — `evidence` 테이블 12 컬럼 + FK
+2종 + index, head `2fa00e246106` 이후)이 있다 — `alembic upgrade head` 후
+`current` = `ad7dcf45b38f`, round trip + `alembic check` 실측(P4-1 보고서).
+Phase 4 나중 태스크에 신규 migration은 없어 head는 `ad7dcf45b38f`로 유지된다
+(§5 관례).
+
+### 11.2 근거 발급 (issuance)
+
+진입점은 `issue_run_evidence(session, *, run, repository, repo_path, scan, facts)`
+이다(`backend/app/application/services/evidence_issuance.py:674` — 고정 서명)고
+`run_analysis` 수명주기에 통합된다(`analysis_orchestration.py:485` — fact
+영속화 직후·finish 직전, "Facts + Evidence Persistence" 단일 단계 —
+ARCHITECTURE.md:149; §7.5 결정 5(:154)). FAILED 3경로는 발급 자체를 건너뛰고
+(zero row), PARTIALLY_SUCCEEDED는 부분 발급이다. 발급 순서는 결정론적이다:
+① GITHUB_METADATA → ② fact 조립 순서 category별 정책 → ③ coverage grounding
+(category 사전 정렬).
+
+**5 source_type 발급 매핑**(P4-2 보고서 고정표 — observation 어휘 전체도 테스트로
+pin된다):
+
+| 소스 | source_type | 행 수·조건 | locator | excerpt / content_hash |
+|---|---|---|---|---|
+| repository 행 | `GITHUB_METADATA` | run당 1건 — 최우선 발급(FAILED 제외); 어휘는 행 요약(`full_name`/`visibility`/`default_branch`) | None | None |
+| documentation/testing/ci 경로 | `FILE` | PRESENT 경로별, 사실당 ≤20(`FILE_SAMPLE_LIMIT` — issuance.py:157, P3-3 미러) | None | 읽기 성공 시 ≤2KiB + sha256 / 실패 시 None + 사유 suffix |
+| structure.symlinks 샘플 | `FILE` | 링크별 ≤20 — **링크는 추적하지 않음** | None | **상시 None**(내용 미읽음 — §7.4 결정 4 계승) |
+| 매니페스트 경로 | `MANIFEST` | 경로별; dependencies 요약은 observation에 병합(중복 행 없음) | 결정론적 파생 시에만(requirements 줄 스캔 / pyproject `[project]` dependencies 블록) | FILE 정책과 동일 |
+| git 커밋 | `GIT_HISTORY` | 커밋당 1건 ≤20(`GIT_RECENT_COMMITS_LIMIT` — §10 한도 표) | `{"commit_sha": <40-hex>}`(issuance.py:597) | None(어휘는 observation 전용) |
+| structure/languages/size | `STATIC_ANALYSIS` | PRESENT 사실당 집계 1건 | None | None |
+| coverage grounding | `STATIC_ANALYSIS` | finer-grained 행이 0건인 의무 category당 1건 | None | None |
+
+`source_path`는 저장소 루트 기준 상대 POSIX다(P3-2 ScanResult 계약 재사용 —
+절대 경로 never; §7.5 결정 6(:155)). 미신뢰 경로가 fact value로 유입되면
+`_is_safe_rel_path` 방어로 `; path rejected as unsafe` suffix가 기록되고 FS에
+접하지 않는다(P4-2 worker 결정 9). GIT_HISTORY observation 어휘는
+`commit {sha[:8]} {date} {subject}`이고 subject는 100자에서 무마크 절단된다
+(`GIT_SUBJECT_MAX_CHARS` — issuance.py:160; mark 규율은 excerpt 대상 — worker
+결정 4).
+
+**coverage 규칙**(§7.5 결정 3(:152) — 완료 조건 :124 충족): PRESENT/ABSENT
+사실을 보유하는 category는 같은 run/category의 Evidence ≥1건을 보장한다
+(finer-grained 근거가 없는 category에는 grounding 행). UNKNOWN(설계상)·
+NOT_APPLICABLE 사실은 발급 의무가 **없다** — 그 부재는 정직한 미수집이지 실패가
+아니다(§7.4 결정 3 계승). GITHUB_METADATA 행은 coverage 계산에서 제외된다
+(category `"structure"` 버킷 — `GITHUB_METADATA_CATEGORY`, issuance.py:169,
+worker 결정 1; **ruling 대기** — §11.4 제약 참조).
+
+**content/excerpt 규율**(§7.5 결정 7/8(:156-157)): 파일 콘텐츠는 발급 시점에
+fresh read한다(스캔 시점 분류 미신뢰). 읽기 불가·UTF-8 디코딩 실패 시
+`content_hash`/`excerpt`는 None이고 observation이 사유를 기록한다
+(`; content unreadable at issuance` / `; content not UTF-8 decodable` suffix)
+— 해시는 지어내지 않으며 Evidence는 그대로 발급된다. excerpt가 2048바이트를
+초과하면 문자 경계에서 절단 + `…[truncated]` mark를 부착한다(`TRUNCATION_MARK`
+— issuance.py:164; truncation은 mark된다, silent 금지).
+
+**cap·격리**(§7.5 결정 9(:158)): `EVIDENCE_MAX_PER_RUN = 500`(issuance.py:152)
+— 도달 시 warning 로그 + 발급 중단(silent truncation 금지; 자연 카운트는
+far below), 이전 발급 행은 per-call commit으로 보존된다. issuer 내부 예외는
+run을 깨뜨리지 않는다 — warning + 중단 + best-effort rollback, run status
+무영향, 부분 발급 허용(§7.4 결정 6 per-fact 규율의 issuance 버전).
+
+**GIT_HISTORY locator 조정**(P4-4, commit `37112c0`): `_issue_git_fact`
+(issuance.py:560)가 발급 시 `locator={"commit_sha": <40-hex>}`를 기록한다
+(:597) — P4-2 issuer와 P4-3 validator의 sha 관례를 정합시켰다(P4-3 보고서
+§Risks의 조정 지점 해소). sha는 P3-3 collector가 수집 지점에서 40-hex 검증을
+완료했으므로 발급 시 재검증 없이 그대로 기록하고, observation은 human-readable
+8자 축약을 유지한다. validator는 이 locator에서 sha를 읽어 `cat-file -e`
+재검사를 수행한다(§11.3).
+
+### 11.3 조회·유효성 검사 API
+
+엔드포인트 2종이다(§7.5 결정 10(:159); 라우터 등록은 P1/P2 관행 —
+`backend/app/main.py:25`/`:78`). run_id/evidence_id는 opaque passthrough이고
+미존재·malformed 입력은 404다(422 아님 — 결정 4: "형식 강제 없음, 404가
+방어").
+
+**조회** — `GET /analysis-runs/{run_id}/evidence`
+(`backend/app/api/routes/evidence.py:108`):
+
+```sh
+curl "http://127.0.0.1:8000/analysis-runs/<run_id>/evidence?category=manifest&limit=50"
+```
+
+- **run 스코프 강제**(:127 API 레벨 방어 — 타 run의 Evidence는 노출되지 않는다).
+- 필터 `category`/`source_type`(도메인 상수 부분집합 밖 → 422), 페이지네이션
+  `offset>=0`/`limit` 1..200(기본 100 — routes/evidence.py:63-65; SQLite 음수
+  LIMIT semantics는 request validation에서 차단 — P4-1 handover).
+- 응답 `{items, count}`(P1 envelope 미러) — `count`는 페이지네이션 이전 매칭
+  총수이다(P4-3 worker 결정 1). 아이템 = `EvidenceOut` 12필드
+  (`backend/app/api/schemas/evidence.py:103` — id 3종은 opaque 문자열, enum은
+  도메인 상수 Literal 미러 + drift-pin 테스트). 정렬은 `(collected_at, id)`
+  결정론적 순서(tie-break 포함)를 통과한다.
+
+**유효성 검사** — `POST /evidence/{evidence_id}/validate`
+(routes/evidence.py:140):
+
+```sh
+curl -X POST http://127.0.0.1:8000/evidence/<evidence_id>/validate
+```
+
+재검사는 application 계층이 소유한다(`evidence_service.py:436` — lookup은
+:391). §7.5 결정 7 lifecycle(:156)의 per-source-type 규칙이다:
+
+- **FILE/MANIFEST**: 소스 재읽기 + sha256 비교 — 일치 VALID 유지 / 불일치
+  STALE / 소실·읽기불가 UNAVAILABLE(`_recheck_file_like` —
+  evidence_service.py:297). 해시·source_path 부재 시에는 상태를 **유지**하고
+  사유를 기록한다(지어낸 판정 금지).
+- **GIT_HISTORY**: 읽기 전용 `git cat-file -e <sha>` 객체 존재 재확인
+  (옵션 (a) — P4-3 worker 결정 3). sha는 `locator_json["commit_sha"]`에서
+  읽고(`GIT_EVIDENCE_SHA_LOCATOR_KEY` — evidence_service.py:144), timeout
+  30초(:139), argument array + `shell=False` — 저장소 코드 실행 0·네트워크 0.
+- **GITHUB_METADATA/STATIC_ANALYSIS**: 독립 소스 파일이 없으므로 행 존재
+  재확인 후 상태 유지 + not-subject 사유.
+- **write는 `validity_status` 전이만**(결정 10(:159) — GitHub 쓰금은 금지
+  (MVP), Evidence 내용은 불변), 전이는 무제약이다(동일 상태 재설정 포함).
+  응답 `{evidence_id, validity_status, reason}`
+  (`backend/app/api/schemas/evidence.py:138`) — reason은 고정 어휘다
+  (evidence_service.py:149-169; 저장소 내용·토큰·경로 미포함).
+- **보안 규율**: `source_path`는 상대 POSIX 강제 + `resolve_repo_path` 경계 +
+  realpath containment(symlink escape는 fail-closed로 상태 유지 + 사유 —
+  P4-3 worker 결정 6), 로그는 id/status만. 예상 외 예외는 "상태 유지 +
+  unexpected 사유"로 매핑된다(결정론적, 500 아님 — worker 결정 10).
+
+### 11.4 완료 조건 검증
+
+P4-4(commit `37112c0`)가 완료 조건 4건(:124-127)을 통합 레벨에서 검증한다 —
+`test_evidence_coverage.py` 테스트 7건(843줄; coverage 계산은 issuer 내부
+(`_issue_coverage_grounding`)를 호출하지 않고 영속화된 facts+evidence에서
+독립 재계산한다 — P4-4 worker 결정 2). 대조표(`docs/DEVELOPMENT_PLAN.md`
+:123-127):
+
+| 완료 조건 | 검증(P4-4 테스트군) |
+|---|---|
+| :124 모든 주요 Fact에 출처가 연결됨 | coverage 보장 — availability 4종 혼재 fixture의 run_analysis: 의무 category는 ≥1행(grounding 포함), 면제 category(dependencies UNKNOWN-only, git NOT_APPLICABLE-only)는 0행이며 위반 아님; GITHUB_METADATA 제외는 counterfactual 대조로 직접 증명 |
+| :125 파일 근거가 실제 파일에서 재확인 가능 | content_hash sha256 + validate 재읽기 — integration flow: run_analysis → 발급(5 source_type 전부) → lookup API(count=전체 행) → validate API(전 행 재검사 → happy path 전부 VALID) |
+| :126 잘못된 경로·줄 범위 거부 | 절대/`..` 경로는 `_is_safe_rel_path` 방어로 FS 미접근 거부(`; path rejected as unsafe` + 외부 canary 내용 무유출), symlink/junction escape는 스캐너가 기록만 하고 미추적(샘플 excerpt/hash None), locator는 발급 출력 전 행 1-based inclusive 검증 + persistence 측 shape 가드(test_evidence_persistence 고정) |
+| :127 분석 실행 간 근거가 섞이지 않음 | run 격리 — 2 저장소 2 run: 행 수준 run_id/repository_id 일관성, id 집합 disjoint, grounding category는 같은 run의 fact category에만 존재, lookup API가 무필터·카테고리 필터 양쪽에서 run 스코프 강제 |
+
+GIT_HISTORY locator 검증 1건이 더해진다: 발급 행 전부 `commit_sha` 40-hex +
+observation 8자 prefix 파생 + HEAD sha의 ground truth(`head_sha`) 대조 +
+validator가 locator sha를 소비해 재검사(commit-exists 사유 — sha 읽음 증명).
+무변경 fixture이므로 happy path의 전부 VALID가 결정론적 기대값이다
+(STALE/UNAVAILABLE 전이는 P4-3 단위 테스트 소유).
+
+**테스트 전략 요약**(P4-1–P4-4 보고서): Phase 4 신규 테스트 22건(P4-1: 모델
+11 + 영속화 11) + 18건(P4-2: 단위 11 + 통합 7) + 33건(P4-3: lookup 11 +
+validate 22) + 7건(P4-4) = **80건**; 최종 전역 스위트는 `489 passed,
+4 skipped`(P4-4 실측 — Phase 3 기준선 409+4 전부 유지, skip 4건은 기준선과
+동일 항목), 커맨드 계약 전부 exit 0이다. 관행: 네트워크 0·실 토큰 0·저장소
+코드 실행 0(git은 읽기 전용 명령만), fixture 재사용(P3-3/P3-4 빌더 — 실 로컬
+git), symlink escape 테스트는 P3-2 junction fallback 관행(이 머신은 real
+symlink 거부).
+
+**제약 및 이월**(P4 보고서 Risks 절에서 선별):
+
+- **GITHUB_METADATA category ruling 대기**(P4-2 worker 결정 1 — 최우선):
+  metadata 행이 `"structure"` 버킷에 배정된다(9종 FACT_CATEGORIES에 metadata
+  대응이 없고 결정 2(:151)로 스키마 추가가 금지됨) — coverage 계산 제외로
+  격리되나 lookup category 필터·Phase 5 LLM 컨텍스트에서 메타데이터 행이
+  "structure"로 보이는 부작용이 있다. 전용 category ruling은 스키마 결정
+  수반(후속 마이그레이션)이다.
+- **coverage category 단위 한계**(P4-1/P4-2/P4-4 계승): `fact_key` 컬럼 부재로
+  사실 단위 검증·추적이 불가하다 — DATA_MODEL 갭 flag, Phase 4 체크포인트
+  오너 검토 사항이다.
+- **해시 드리프트 창**(P4-2/P4-4 계승): content_hash는 발급 시점 바이트
+  기준이다 — 발급과 재검사 사이 파일 변경 시 STALE 판정 대상이 된다
+  (발급-재검증 간 원자성 미보장, 스펙 설계 그대로).
+- **validate 재검사의 파일 전체 읽기**(P4-3 Risks): 해시 대조는 발급 시 전체
+  바이트 기준이다(capped read는 거짓 STALE를 만든다) — 거대 파일은 validate
+  요청을 지연시킬 수 있다(MVP 로컬 API, 단일 사용자).
+- **프로덕션 FK 강제 공백**(P3-1/P4-1 계승): SQLite `PRAGMA foreign_keys`는
+  기본 off이고 `build_engine`이 설정하지 않는다 — §10과 동일한 한계, 후속
+  인프라 결정 사항이다.
+
 ## 인용 출처
 
 | 출처 | 용도 |
@@ -570,6 +794,10 @@ truth 정확 대조(위 표); :104 "`UNKNOWN`과 `ABSENT` 구분" = fixture 3 �
 | `.orca/state/reports/task_c0fa82fbce0f-implementer.md` (P3-3, commit `070a58a`) | §10 FactCandidate 계약(worker 결정 1), git 이력 수집 계약, 언어 지원 범위(존재-only 7종), SHA-256 head UNKNOWN Risks |
 | `.orca/state/reports/task_129504cbb97d-implementer.md` (P3-3.1, commit `c69c677`) | §10 runner UTF-8 디코딩 수정(`encoding`/`errors`), 거짓 "최근 커밋 없음" fact 기제, replace 세이프티넷 근거 |
 | `.orca/state/reports/task_675ed3267767-implementer.md` (P3-4, commit `3ad28b7`) | §10 status 매핑(FAILED 3경로/PARTIALLY_SUCCEEDED), 5 fixture 대조표, 제약·이월 Risks(local_path divergence 등) |
+| `.orca/state/reports/task_6199f2abfc6c-implementer.md` (P4-1, commit `2061626`) | §11.1 Evidence 모델 12필드 ruling(12 vs 13), 상수 3종·검증 헬퍼, 영속화 헬퍼 4종, migration `ad7dcf45b38f`(round trip·check 실측) |
+| `.orca/state/reports/task_d20d76f349c9-implementer.md` (P4-2, commit `cb21592`) | §11.2 발급 매핑 고정표(5 source_type), coverage 규칙, content/excerpt/cap 규율, 격리 계약, unsafe path 방어, P4-4 인계 검증 규칙 12종 |
+| `.orca/state/reports/task_e106929f34f6-implementer.md` (P4-3, commit `cb21592`) | §11.3 lookup/validate API 계약(run 스코프·404/422·envelope·count semantics), GIT_HISTORY 재검사 옵션 (a), reason 어휘, source_path fail-closed, 보안 규율 |
+| `.orca/state/reports/task_17eb999dd15a-implementer.md` (P4-4, commit `37112c0`) | §11.4 완료 조건 4건 대조표(coverage/run 격리/거부/integration flow/locator), GIT_HISTORY locator 조정(`commit_sha` 관례), 테스트 전략 요약(신규 80건·전역 489+4) |
 | `.github/workflows/ci.yml` | workflow 원문(job/step 이름, 버전, cache) |
 | `.env.example`, `frontend/.env.example`, `frontend/package.json` | 키 구조, scripts(`dev`/`build`/`lint`/`test`) |
 | `AGENTS.md` | 안전 규칙(토큰 비노출) |
