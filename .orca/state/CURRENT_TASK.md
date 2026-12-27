@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P6-6 (in progress)
-- **Dispatch ID (runtime hint, machine-local):** ctx_3088009674af
-- **Title:** Phase 6-6: 개선 명세서 Markdown 생성 (FR-11 6개 절·IMPROVE 전용·결정론)
+- **Task ID (runtime hint, machine-local):** P6-7 (in progress)
+- **Dispatch ID (runtime hint, machine-local):** ctx_adb358ae30cf
+- **Title:** Phase 6-7: 문서화 (DEVELOPMENT.md §13 신규 + §12 정정 + schemas 예시)
 - **Role:** implementer
-- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p6-6-specmd.md`)
-- **Acceptance criteria:** application/recommendation/spec_markdown.py(순수 생성 함수 + __init__ export) + 테스트 ~11건; 커맨드 계약 exit 0 (기준선 656+4)
-- **Relevant context:** PRD FR-11 :168-175(6개 절), Flow D :57-62(사용자 복사·외부 Agent·자체 코드 수정 없음), 성공 기준 :198 item 9. 파일 쓰기/DB/LLM 접근 없음, reasoning 인용 금지, 기존 파일 무수정(module+__init__+테스트로 한정)
-- **Report:** `.orca/state/reports/task_191a66484fe1-implementer.md`(P6-5) + P6-6 보고서 예정
+- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p6-7-docs.md`)
+- **Acceptance criteria:** DEVELOPMENT.md §13 신규(9 H3) + §12 외과적 정정 3지점 + 인용 행 6건; 커맨드 계약 exit 0 (기준선 673+4 불변)
+- **Relevant context:** P5-6 선례(§12 pure insertion 패턴), P6-2가 무효화한 서술(:805/:831/:1014-1015), schemas.py:39 예시 유효 id. 설계 문서 무수정, 과거 기록 보존, 수치 전부 실측
+- **Report:** `.orca/state/reports/task_ddb564011e1c-implementer.md`(P6-6) + P6-7 보고서 예정
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
