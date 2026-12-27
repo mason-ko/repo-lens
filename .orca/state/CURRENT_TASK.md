@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P7-4 (in progress)
-- **Dispatch ID (runtime hint, machine-local):** ctx_40f31d1df3fa
-- **Title:** Phase 7-4: frontend 셸 + 상태 컴포넌트 + API 클라이언트 확장 + Settings 화면
+- **Task ID (runtime hint, machine-local):** P7-5 (in progress)
+- **Dispatch ID (runtime hint, machine-local):** ctx_7d41e0c36974
+- **Title:** Phase 7-5: Dashboard + Explorer 내비 + Repository Detail 화면
 - **Role:** implementer
-- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p7-4-frontend-shell.md`)
-- **Acceptance criteria:** frontend 커맨드 계약 4종 exit 0 (npm ci/lint/test/build — baseline 76/76 + 신규 ~16-20건); http.ts 추출 + string-detail 확장 (기존 테스트 green 유지); 클라이언트 모듈 5종 contract-pinned; 라우트 테이블 7+catch-all; Settings 화면 4필드+gating 가이던스
-- **Relevant context:** DOM 없음 관행 유지 (renderToStaticMarkup + QueryObserver factory — testing-library/jsdom 불도입), 백엔드 무접촉 (731+4 불변), 신규 의존성 불요 (react-router 8.5.5/react-query 5.108.9 설치됨), contract 출처 = 백엔드 라우터 docstring 5종
-- **Report:** `.orca/state/reports/task_11d084d57f94-implementer.md` 예정 (라우트 테이블 최종 형태 + http 추출 증명 필수)
+- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p7-5-screens.md`)
+- **Acceptance criteria:** frontend 커맨드 계약 4종 exit 0 (baseline 102 + 신규 ~20-28건); Dashboard 정직 버전(aggregate 엔드포인트 발명 금지); Detail runs DESC/facts ASC passthrough + availability 배지 규율(§7.4); 재평가 트리거 409 verbatim+Settings 가이던스/FAILED 200 성공 경로; backend 무접촉(731+4 불변)
+- **Relevant context:** StateViews/클라이언트 5종/fixtures builder 재사용 (P7-4 기반), Page/View/Helpers 분리 + options factory + renderToStaticMarkup 관행, Explorer 기존 테스트 최소 갱신 허용(행 기록), placeholder 2종만 교체
+- **Report:** `.orca/state/reports/task_63e60bcf790a-implementer.md` 예정 (availability 규율 증명 + 409/502 verbatim 표시 증명 필수)
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
