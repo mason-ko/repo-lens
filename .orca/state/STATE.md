@@ -14,9 +14,10 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 3 체크포인트 완료 — QA APPROVED + push(2fcc97d..c936495, 17 커밋) + CI run 52092446061 green**: backend pytest ubuntu **411 passed + 2 skipped** = Windows 409+4 기준에서 symlink 테스트 4건(1314 skip)은 ubuntu 실실행 통과 + junction 테스트 2건은 `skipif(sys.platform != "win32")` 설계상 skip — **symlink escape 잔여 리스크 양 platform 완전 해소**(Windows: junction 2/2 실측, ubuntu: symlink 4/4 실측), frontend 76/76+lint+build 클린
-- QA non-blocking 4건 처리: ① subprocess 2지점(git_history.py:158 `_utf8_executor`) = P2-5 발견 6 동일 분류 수락, 우회 제거는 장래 정리 후보(방어 심층 유지) ② 보고서 수학 기호(−/↔/≤/⊆) = CJK 기준 위반 아님(상태 산출물 내용) ③ pip 전역→venv 교정 = 투명성 기록, 판정 무영향 ④ 계승 한도 9건 = 기존 문서화 확인(신규 발견 아님)
-- 다음: Phase 4(Evidence Engine — DEVELOPMENT_PLAN :108-127 작업 1-8) 착수 — 새 Run 생성 + §7.5 설계 결정(Evidence 스키마·ID 발급·유효성 검사) + Wave 분할
+- **Phase 4 Wave 1: P4-1 Evidence 도메인+마이그레이션+영속화(`spec-p4-domain.md`) 디스패치** — §7.5 결정 11건 기록(cf96a10 이후 커밋), Run run_25912667e086 바인딩(`.orca/local/run.md`)
+- Phase 3 체크포인트 완료: QA APPROVED + push 2건(2fcc97d..c936495 17커밋 + c936495..cf96a10 §1 갱신) + CI run 52092446061 green(backend ubuntu 411 passed+2 skipped — symlink 4건 실실행 통과/junction 2건 win32 설계 skip, frontend 76/76)
+- Phase 4 Wave 예정: P4-2 issuer ∥ P4-3 Evidence Service(API) → P4-4 완료 조건 검증 → P4-5 문서 → P4-6 QA
+- DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청 예정
 
 ## Blockers / decisions
 - 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 (1) Phase 1 실계정 sync (2) Phase 2 실계정 clone+update 멱등 (3) "실제 보유 레포 생태계 확인"에 따른 Phase 3 언어 지원 범위 확정 (§7.4 결정 2 baseline: Python+JS/TS 우선, 타 생태계는 매니페스트 존재 탐지만 → 의존성 UNKNOWN)
@@ -27,7 +28,7 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- Phase 3 체크포인트 완료(§1 갱신 + state 커밋 + push는 이 커밋에 포함) → 오너 보고서(완료 요약 + GITHUB_TOKEN 대기 항목 + 계승 한도) → Phase 4(Evidence Engine) Run 생성·§7.5 결정·Wave 1 디스패치
+- P4-1 settlement(모델+마이그레이션 round trip+헬퍼 독립 검증) → Wave 2 디스패치(P4-2 issuer ∥ P4-3 Service/API — 트리 분리) → P4-4 → 문서 → QA → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
