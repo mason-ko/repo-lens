@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P4-2 + P4-3 (Orca runtime 참조 — `.orca/local/run.md`)
-- **Dispatch ID (runtime hint, machine-local):** Wave 2 병렬 2건
-- **Title:** Phase 4 Wave 2 — P4-2 Evidence issuer ∥ P4-3 Evidence Service/API
-- **Role:** implementer ×2 (트리 분리: orchestration+issuance+테스트2 ∥ service+routes+schemas+main+테스트1)
-- **Status:** IN_PROGRESS — Run 바인딩은 `.orca/local/run.md` 참조 (Phase 4 Run)
-- **Acceptance criteria:** `.orca/tmp/spec-p4-issuers.md` (5 source_type 발급 매핑+coverage 규칙+excerpt 절단+cap 500+FAILED 0건+통합) ∥ `.orca/tmp/spec-p4-service-api.md` (조회 404/422/limit 검증+validate lifecycle FILE/GIT/METADATA 3분류+전이 무제약)
-- **Relevant context:** Wave 1 완료(P4-1 2061626 — 431+4sk 기준선). §7.5 결정 5/6/7/8/9/10 원문 우선. P4-4는 settlement 후
-- **Report:** `.orca/state/reports/` — implementer 보고서 2건
+- **Task ID (runtime hint, machine-local):** P4-4 (Orca runtime 참조 — `.orca/local/run.md`)
+- **Dispatch ID (runtime hint, machine-local):** 미디스패치
+- **Title:** Phase 4-4: 완료 조건 검증 + GIT_HISTORY locator 조정
+- **Role:** implementer
+- **Status:** PLANNED — Run 바인딩은 `.orca/local/run.md` 참조 (Phase 4 Run)
+- **Acceptance criteria:** 완료 조건 :123-127 검증(coverage/run 격리/거부) + GIT_HISTORY Evidence의 `locator_json={"commit_sha": "<40-hex>"}` 기록 조정(P4-3 재검사와 정합)
+- **Relevant context:** Wave 2 완료(cb21592 — 482+4 기준선). P4-2 issuer가 GIT_HISTORY locator를 None으로 두고 observation 텍스트에만 sha 기록 — P4-3 validate는 `locator_json["commit_sha"]`에서 sha를 읽으므로 조정 필요. DATA_MODEL gap(fact_key 컬럼 없음)은 Phase 4 체크포인트에서 오너 검토 요청
+- **Report:** `.orca/state/reports/` — implementer 보고서 예정
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they

@@ -14,9 +14,9 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 4 Wave 2 병렬 디스패치**: P4-2 issuer(근거 발급+오케스트레이션 통합, `spec-p4-issuers.md`) ∥ P4-3 Evidence Service(조회+유효성 검사 API, `spec-p4-service-api.md`) — 트리 분리(orchestration/issuance vs service/routes/schemas/main)
-- Wave 1 settlement 완료(P4-1 2061626): Evidence 모델 12필드+마이그레이션 ad7dcf45b38f+영속화 헬퍼 4종+테스트 22건, 전역 431 passed+4 skipped 독립 재실행 일치, **필드 수 불일치 flag 수락**(Worker 결정 1 — DATA_MODEL 열거 12가 권위, §7.5 "13종" 오기는 본문 표기 오류로 수정+ruling 노트 기록)
-- Phase 4 Wave 예정: P4-4 완료 조건 검증 → P4-5 문서 → P4-6 QA → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
+- **Phase 4 Wave 2 settlement 완료**: P4-2(issuer, cb21592)+P4-3(API, cb21592) — 5 source_type 발급 매핑+coverage grounding+content_hash sha256+excerpt 2KiB+locator 파생+cap 500+lookup/validate API(조회+재검사 lifecycle), 신규 51 tests(18+33), 전역 482 passed+4 skipped, worker 결정 27건(13+14) 전부 수락
+- **GIT_HISTORY sha locator 조정 지점**: P4-3 재검사는 `locator_json["commit_sha"]`에서 sha를 읽으나 P4-2는 observation 텍스트에만 sha 기록(locator None) — P4-3는 graceful handling(상태 유지+사유), P4-4에서 issuer가 `locator_json={"commit_sha": "<40-hex>"}` 기록하도록 조정 필요
+- Phase 4 다음: P4-4(완료 조건 검증 — coverage/run 격리/거부 + GIT_HISTORY locator 조정) → P4-5 문서 → P4-6 QA → Phase 4 체크포인트
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청 예정
 
 ## Blockers / decisions
@@ -28,12 +28,13 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- P4-2/P4-3 settlement(독립 재실행 431+4 유지 확인 + 오염 스캔 + worker 결정 ruling) → P4-4 스펙·디스패치(완료 조건 :123-127 검증 — coverage/run 격리/거부) → 문서 → QA → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
-- P4-1 ruling 기록: 결정 1(12vs13) Worker 승 — §7.5 결정 2 수정(12 필드+ruling 노트), 결정 2/3/10(Text/locator 해석/TRY004 noqa) 수락, 결정 4-9/11-12 수락
+- P4-4 스펙·디스패치(완료 조건 :123-127 검증 — coverage/run 격리/거부 + **GIT_HISTORY locator 조정**: issuer가 `locator_json={"commit_sha": "<40-hex>"}` 기록) → P4-5 문서 → P4-6 QA → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
+- Wave 2 ruling 기록: P4-2 결정 1(GITHUB_METADATA category="structure"+coverage 제외)/결정 5(dependencies 병합+fallback) 수락, P4-3 결정 4(GIT_HISTORY sha locator graceful handling)/결정 1(count semantics)/결정 3(id typing)/결정 9(Annotated 쿼리) 수락
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: Phase 4 Wave 2 settlement (cb21592) — P4-2 issuer(712줄, 18 tests: 5 source_type 매핑+coverage grounding+content_hash sha256+excerpt 2KiB+locator 파생+cap 500+FAILED 0건+오케스트레이션 통합) + P4-3 API(lookup+validate, 33 tests: 조회 404/422/limit 검증+validate lifecycle FILE/MANIFEST 해시 비교·GIT_HISTORY cat-file 재검사·GITHUB_METADATA/STATIC_ANALYSIS 상태 유지), 전역 482 passed+4 skipped 독립 재실행 일치, 오염 0건(소스 8파일+보고서 2건 스캔 클린), worker 결정 27건(13+14) 전부 수락. **조정 지점**: GIT_HISTORY sha locator 관례(P4-3는 `locator_json["commit_sha"]` 읽기, P4-2는 observation 텍스트만 — P4-4에서 issuer 조정 필요)
 - 2026-12-27: P3-6 QA settlement (936b139) — **verdict APPROVED, blocking 0**: 전 스택 커맨드 계약 8종 exit 0(409+4/76/76 기대값 정확 일치, skip=1314 관례 -rs 실측), 안전 감사(shell=True 실사용 0·토큰 로깅 0·읽기 전용 git 명령 5종·네트워크 0·GitHub 쓰기 0·시크릿 0), Evidence 규율 위반 0(실패→ABSENT 0·status 매핑·first-wins·40-hex 방어 재검사), 크로스-phase 일관성 0 위반(RUNNING 계약·ScanResult shape·alembic 체인·runner append-only +80/−0), 문서 수치 조작 0·오염 0, 완료 조건 :102-106 전부 충족. Coordinator 독립 spot 재실행 409+4 일치. non-blocking 4건 adjudicated(상단 Active work 참조)
 - 2026-12-27: P3-5 settlement (ef8b74e) — DEVELOPMENT.md §10 "정적 분석 엔진 (Phase 3)" pure insertion(+154/-0, 삭제 0행) + 인용 대조표 17→22행(P3 5행: task ID+커밋 해시), H2 10→11, 수치 전수 대조(상수 6건 코드 행번호 포함 — Coordinator 스팟체크 scanner.py:43/git_history.py:87/manifests.py:62 일치), 오염 0건(문서+보고서), README 무수정(진입점 부재 판단 수락), worker 결정 7건 수락. 행 번호 인용 관례 수락(기존 §9 동일 한계)
 - 2026-12-27: P3-4 settlement (3ad28b7) — 오케스트레이션 서비스+5 fixture 검증 3파일(신규 23 tests, 전역 409 passed+4 skipped 독립 재실행 일치), 오염 0건(소스 3파일 스캔 클린 — 보고서 내 CJK 3건+한영 혼입 2건은 settlement 중 수정 후 커밋), worker 결정 10건 수락. Windows write_text LF→CRLF 변환이 바이트 ground truth를 흐리는 함정 실측 발견·수정(정확 바이트 기록). 계승: local_path divergence/read_failed 가시성/other_extensions 미영속화/FK PRAGMA 공백
