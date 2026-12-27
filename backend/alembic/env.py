@@ -7,6 +7,7 @@ from app.core.config import Settings
 from app.domain.analysis.models import AnalysisRun, RepositoryFact  # noqa: F401
 from app.domain.evaluation.models import Evaluation  # noqa: F401
 from app.domain.evidence.models import Evidence  # noqa: F401
+from app.domain.recommendation.models import Recommendation, UserDecision  # noqa: F401
 from app.domain.repositories.models import Repository  # noqa: F401
 from app.infrastructure.database.base import Base
 from app.infrastructure.database.session import resolve_database_url
@@ -32,10 +33,11 @@ config.set_main_option(
 # Domain model metadata wired in Phase 1-1 (docs/DATA_MODEL.md): the
 # DeclarativeBase lives in app.infrastructure.database.base, and importing
 # app.domain.repositories.models, app.domain.analysis.models (Phase 3-1),
-# app.domain.evaluation.models (Phase 5-5), and app.domain.evidence.models
-# (Phase 4-1) above registers the Repository, AnalysisRun, RepositoryFact,
-# Evaluation, and Evidence tables on Base.metadata (the noqa silences F401
-# for those registration-only imports).
+# app.domain.evaluation.models (Phase 5-5), app.domain.evidence.models
+# (Phase 4-1), and app.domain.recommendation.models (Phase 6-1) above
+# registers the Repository, AnalysisRun, RepositoryFact, Evaluation,
+# Evidence, Recommendation, and UserDecision tables on Base.metadata (the
+# F401 noqa directives above silence those registration-only imports).
 target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
