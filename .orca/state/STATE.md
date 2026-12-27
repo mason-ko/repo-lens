@@ -14,9 +14,9 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 4 Wave 1: P4-1 Evidence 도메인+마이그레이션+영속화(`spec-p4-domain.md`) 디스패치** — §7.5 결정 11건 기록(cf96a10 이후 커밋), Run run_25912667e086 바인딩(`.orca/local/run.md`)
-- Phase 3 체크포인트 완료: QA APPROVED + push 2건(2fcc97d..c936495 17커밋 + c936495..cf96a10 §1 갱신) + CI run 52092446061 green(backend ubuntu 411 passed+2 skipped — symlink 4건 실실행 통과/junction 2건 win32 설계 skip, frontend 76/76)
-- Phase 4 Wave 예정: P4-2 issuer ∥ P4-3 Evidence Service(API) → P4-4 완료 조건 검증 → P4-5 문서 → P4-6 QA
+- **Phase 4 Wave 2 병렬 디스패치**: P4-2 issuer(근거 발급+오케스트레이션 통합, `spec-p4-issuers.md`) ∥ P4-3 Evidence Service(조회+유효성 검사 API, `spec-p4-service-api.md`) — 트리 분리(orchestration/issuance vs service/routes/schemas/main)
+- Wave 1 settlement 완료(P4-1 2061626): Evidence 모델 12필드+마이그레이션 ad7dcf45b38f+영속화 헬퍼 4종+테스트 22건, 전역 431 passed+4 skipped 독립 재실행 일치, **필드 수 불일치 flag 수락**(Worker 결정 1 — DATA_MODEL 열거 12가 권위, §7.5 "13종" 오기는 본문 표기 오류로 수정+ruling 노트 기록)
+- Phase 4 Wave 예정: P4-4 완료 조건 검증 → P4-5 문서 → P4-6 QA → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청 예정
 
 ## Blockers / decisions
@@ -28,7 +28,8 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- P4-1 settlement(모델+마이그레이션 round trip+헬퍼 독립 검증) → Wave 2 디스패치(P4-2 issuer ∥ P4-3 Service/API — 트리 분리) → P4-4 → 문서 → QA → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
+- P4-2/P4-3 settlement(독립 재실행 431+4 유지 확인 + 오염 스캔 + worker 결정 ruling) → P4-4 스펙·디스패치(완료 조건 :123-127 검증 — coverage/run 격리/거부) → 문서 → QA → Phase 4 체크포인트(오너 보고서: DATA_MODEL gap 검토 요청 포함)
+- P4-1 ruling 기록: 결정 1(12vs13) Worker 승 — §7.5 결정 2 수정(12 필드+ruling 노트), 결정 2/3/10(Text/locator 해석/TRY004 noqa) 수락, 결정 4-9/11-12 수락
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 

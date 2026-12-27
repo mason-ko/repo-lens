@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P4-1 (Orca runtime 참조 — `.orca/local/run.md`)
-- **Dispatch ID (runtime hint, machine-local):** Wave 1 단일
-- **Title:** Phase 4-1 Evidence 도메인 모델 + 마이그레이션 + 영속화 헬퍼
-- **Role:** implementer ×1 (domain/evidence + alembic + evidence_persistence + 테스트 2파일)
+- **Task ID (runtime hint, machine-local):** P4-2 + P4-3 (Orca runtime 참조 — `.orca/local/run.md`)
+- **Dispatch ID (runtime hint, machine-local):** Wave 2 병렬 2건
+- **Title:** Phase 4 Wave 2 — P4-2 Evidence issuer ∥ P4-3 Evidence Service/API
+- **Role:** implementer ×2 (트리 분리: orchestration+issuance+테스트2 ∥ service+routes+schemas+main+테스트1)
 - **Status:** IN_PROGRESS — Run 바인딩은 `.orca/local/run.md` 참조 (Phase 4 Run)
-- **Acceptance criteria:** `.orca/tmp/spec-p4-domain.md` — DATA_MODEL :68-85 필드 그대로 + 일관성 가드 + 서버 UUID4 발급 + excerpt 2KiB fast-fail + locator 검증 + run 스코프 list 가드 + 마이그레이션 round trip, 기존 409+4sk 유지
-- **Relevant context:** §7.5 결정 2/4/7/8 원문 우선. P3-1 관행 미러(상수+fast-fail+per-call commit+env.py registration 선례). Wave 2는 P4-2(issuer) ∥ P4-3(Service/API)
-- **Report:** `.orca/state/reports/` — implementer 보고서 1건
+- **Acceptance criteria:** `.orca/tmp/spec-p4-issuers.md` (5 source_type 발급 매핑+coverage 규칙+excerpt 절단+cap 500+FAILED 0건+통합) ∥ `.orca/tmp/spec-p4-service-api.md` (조회 404/422/limit 검증+validate lifecycle FILE/GIT/METADATA 3분류+전이 무제약)
+- **Relevant context:** Wave 1 완료(P4-1 2061626 — 431+4sk 기준선). §7.5 결정 5/6/7/8/9/10 원문 우선. P4-4는 settlement 후
+- **Report:** `.orca/state/reports/` — implementer 보고서 2건
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
