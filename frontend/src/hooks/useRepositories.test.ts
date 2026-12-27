@@ -8,9 +8,22 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-query'
+import { apiBaseUrl } from '../config.ts'
 import { ApiRequestError } from '../api/repositories.ts'
-import { jsonResponse, makeRepository } from '../test/fixtures.ts'
-import { repositoriesQueryKey, repositoriesQueryOptions, syncMutationOptions } from './useRepositories.ts'
+import type { CloneResult } from '../api/repositories.ts'
+import {
+  jsonResponse,
+  makeCloneItem,
+  makeCloneResult,
+  makeFailedCloneItem,
+  makeRepository,
+} from '../test/fixtures.ts'
+import {
+  cloneMutationOptions,
+  repositoriesQueryKey,
+  repositoriesQueryOptions,
+  syncMutationOptions,
+} from './useRepositories.ts'
 
 const repo = makeRepository()
 const listBody = { items: [repo], count: 1 }
@@ -110,5 +123,91 @@ describe('useSyncRepositories wiring (POST /repositories/sync)', () => {
 
   it('keeps the shared query key stable for invalidation', () => {
     expect(repositoriesQueryKey).toEqual(['repositories'])
+  })
+})
+
+describe('useCloneRepositories wiring (POST /repositories/clone)', () => {
+  const otherRepo = makeRepository({
+    id: '00000000-0000-4000-8000-000000000002',
+    full_name: 'mason/other',
+  })
+
+  it('onSuccess receives the round result (page state-update callback)', async () => {
+    const body = makeCloneResult()
+    stubFetch(() => jsonResponse(200, body))
+    const client = makeClient()
+    const received: CloneResult[] = []
+    const mutationObserver = new MutationObserver(
+      client,
+      cloneMutationOptions((result) => received.push(result)),
+    )
+
+    const result = await mutationObserver.mutate([repo.id])
+
+    expect(result).toEqual(body)
+    expect(received).toEqual([body])
+  })
+
+  it('treats partial failure (200 + FAILED items) as a success path', async () => {
+    const body = makeCloneResult({
+      results: [makeCloneItem(), makeFailedCloneItem({ repository_id: otherRepo.id })],
+    })
+    stubFetch(() => jsonResponse(200, body))
+    const client = makeClient()
+    const received: CloneResult[] = []
+    const mutationObserver = new MutationObserver(
+      client,
+      cloneMutationOptions((result) => received.push(result)),
+    )
+
+    const result = await mutationObserver.mutate([repo.id, otherRepo.id])
+
+    expect(result.succeeded).toBe(1)
+    expect(result.failed).toBe(1)
+    expect(received).toEqual([body])
+  })
+
+  it('sends the selected ids as {"repository_ids"} in the request body', async () => {
+    const fetchMock = stubFetch(() => jsonResponse(200, makeCloneResult()))
+    const client = makeClient()
+    const mutationObserver = new MutationObserver(client, cloneMutationOptions())
+
+    await mutationObserver.mutate([repo.id])
+
+    const call = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(call[0]).toBe(`${apiBaseUrl}/repositories/clone`)
+    expect(JSON.parse(call[1].body as string)).toEqual({ repository_ids: [repo.id] })
+  })
+
+  it('normalizes a fetch-level failure to ApiRequestError NETWORK_ERROR', async () => {
+    stubFetch(() => Promise.reject(new TypeError('Failed to fetch')))
+    const client = makeClient()
+    const mutationObserver = new MutationObserver(client, cloneMutationOptions())
+
+    let caught: unknown
+    try {
+      await mutationObserver.mutate([repo.id])
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBeInstanceOf(ApiRequestError)
+    expect((caught as ApiRequestError).code).toBe('NETWORK_ERROR')
+  })
+
+  it('rejects with the API error on request-level non-2xx', async () => {
+    stubFetch(() => jsonResponse(502, { detail: { code: 'GITHUB_UNREACHABLE', message: 'down' } }))
+    const client = makeClient()
+    const mutationObserver = new MutationObserver(client, cloneMutationOptions())
+
+    let caught: unknown
+    try {
+      await mutationObserver.mutate([repo.id])
+    } catch (error) {
+      caught = error
+    }
+
+    expect(caught).toBeInstanceOf(ApiRequestError)
+    expect((caught as ApiRequestError).code).toBe('GITHUB_UNREACHABLE')
   })
 })

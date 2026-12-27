@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ApiRequestError } from '../api/repositories.ts'
-import { makeRepository } from '../test/fixtures.ts'
+import { makeCloneItem, makeCloneResult, makeFailedCloneItem, makeRepository } from '../test/fixtures.ts'
 import { RepositoriesView } from './RepositoriesView.tsx'
 import type { RepositoriesViewProps } from './RepositoriesView.tsx'
 
@@ -34,6 +34,14 @@ function viewProps(overrides: Partial<RepositoriesViewProps> = {}): Repositories
     syncResult: null,
     syncError: null,
     onSync: () => {},
+    isCloning: false,
+    cloneResult: null,
+    cloneError: null,
+    clonedIds: new Set<string>(),
+    clonePaths: new Map<string, string>(),
+    onClone: () => {},
+    onRetryFailed: () => {},
+    onRetryClone: () => {},
     ...overrides,
   }
 }
@@ -160,5 +168,139 @@ describe('RepositoriesView sync bar', () => {
       syncError: new ApiRequestError(502, 'GITHUB_UNREACHABLE', 'down', null),
     })
     expect(html).toContain('연결할 수 없습니다')
+  })
+})
+
+describe('RepositoriesView clone bar', () => {
+  it('disables the clone button when the selection is empty and enables it otherwise', () => {
+    // [buttons] = [동기화, 클론] — the clone button is the second one.
+    const empty = render({ data: listData }).split('<button').slice(1)
+    expect(empty[1]).toContain('disabled=""')
+    expect(empty[1]).toContain('>클론</button>')
+
+    const withSelection = render({ data: listData, selected: new Set([publicRepo.id]) })
+      .split('<button')
+      .slice(1)
+    // The Tailwind class `disabled:opacity-50` is always present; the
+    // attribute is what changes with the selection.
+    expect(withSelection[1]).not.toContain('disabled=""')
+    expect(withSelection[1]).toContain('>클론</button>')
+  })
+
+  it('shows 클론 중… and disables the clone button while cloning', () => {
+    const html = render({ data: listData, isCloning: true, selected: new Set([publicRepo.id]) })
+    expect(html).toContain('클론 중…')
+    const buttons = html.split('<button').slice(1)
+    expect(buttons[1]).toContain('disabled=""')
+  })
+
+  it('shows the 클론 성공 N · 실패 N summary after a round', () => {
+    const html = render({
+      data: listData,
+      cloneResult: makeCloneResult({
+        results: [
+          makeCloneItem({ repository_id: publicRepo.id }),
+          makeCloneItem({ repository_id: privateRepo.id }),
+          makeFailedCloneItem({ repository_id: '00000000-0000-4000-8000-000000000003' }),
+        ],
+      }),
+    })
+    expect(html).toContain('클론 성공 2 · 실패 1')
+    expect(html).toContain('role="status"')
+  })
+
+  it('shows the 실패 재시도 button only when the round has failed items', () => {
+    const withFailures = render({
+      data: listData,
+      cloneResult: makeCloneResult({
+        results: [makeCloneItem({ repository_id: publicRepo.id }), makeFailedCloneItem({ repository_id: privateRepo.id })],
+      }),
+    })
+    expect(withFailures).toContain('실패 재시도')
+
+    const allSucceeded = render({
+      data: listData,
+      cloneResult: makeCloneResult({ results: [makeCloneItem({ repository_id: publicRepo.id })] }),
+    })
+    expect(allSucceeded).not.toContain('실패 재시도')
+  })
+
+  it('shows the request-level clone error with a 다시 시도 control (P1-4 pattern)', () => {
+    const html = render({
+      data: listData,
+      cloneError: new ApiRequestError(0, 'NETWORK_ERROR', '백엔드 서버에 연결할 수 없습니다', null),
+    })
+    expect(html).toContain('백엔드 서버에 연결할 수 없습니다')
+    expect(html).toContain('다시 시도')
+    expect(html).toContain('role="alert"')
+  })
+})
+
+describe('RepositoriesView clone row state', () => {
+  it('renders the 클론됨 badge and the workspace path for cloned ids', () => {
+    const html = render({
+      data: listData,
+      clonedIds: new Set([publicRepo.id]),
+      // Sentinel path proves the value comes from clonePaths, not full_name
+      // (production paths mirror full_name per §7.3 decision 2).
+      clonePaths: new Map([[publicRepo.id, 'mason/cloned-target']]),
+    })
+    expect(html).toContain('클론됨')
+    expect(html).toContain('mason/cloned-target')
+    // The uncloned row shows the em dash, never "null".
+    expect(html).not.toContain('null')
+  })
+
+  it('renders the failure message and 재시도 가능 badge for a retryable item', () => {
+    const html = render({
+      data: listData,
+      cloneResult: makeCloneResult({
+        results: [
+          makeFailedCloneItem({
+            repository_id: publicRepo.id,
+            error: { code: 'NETWORK', message: '네트워크 시간 초과', retryable: true },
+          }),
+        ],
+      }),
+    })
+    expect(html).toContain('네트워크 시간 초과')
+    expect(html).toContain('재시도 가능')
+  })
+
+  it('omits the 재시도 가능 badge when the item error is not retryable', () => {
+    const html = render({
+      data: listData,
+      cloneResult: makeCloneResult({
+        results: [
+          makeFailedCloneItem({
+            repository_id: publicRepo.id,
+            error: { code: 'PATH_CONFLICT', message: '이미 존재합니다', retryable: false },
+          }),
+        ],
+      }),
+    })
+    expect(html).toContain('이미 존재합니다')
+    expect(html).not.toContain('재시도 가능')
+  })
+
+  it('shows badge and path together with a later failure (update diverged)', () => {
+    const html = render({
+      data: listData,
+      clonedIds: new Set([publicRepo.id]),
+      clonePaths: new Map([[publicRepo.id, 'mason/repo-lens']]),
+      cloneResult: makeCloneResult({
+        results: [
+          makeFailedCloneItem({
+            repository_id: publicRepo.id,
+            operation: 'update',
+            error: { code: 'MERGE_DIVERGED', message: '분기 발생', retryable: false },
+          }),
+        ],
+      }),
+    })
+    expect(html).toContain('클론됨')
+    expect(html).toContain('mason/repo-lens')
+    expect(html).toContain('분기 발생')
+    expect(html).not.toContain('재시도 가능')
   })
 })

@@ -1,5 +1,5 @@
 /**
- * Presentational repositories list view (Phase 1-4).
+ * Presentational repositories list view (Phase 1-4, Phase 2-2 clone UI).
  *
  * Props-driven so all four UI states (loading / error / empty / list) are
  * render-testable without a DOM (react-dom/server) — the project has no
@@ -7,11 +7,13 @@
  *
  * Repository metadata (description, names, branches) is untrusted input
  * (ARCHITECTURE.md §10): it is rendered as plain text only — React escapes
- * it by default. `dangerouslySetInnerHTML` is forbidden here.
+ * it by default. `dangerouslySetInnerHTML` is forbidden here. Clone failure
+ * messages come from the same untrusted repository content path and follow
+ * the same rule.
  */
-import type { RepositoriesResponse, RepositoryOut, SyncResult } from '../api/repositories.ts'
-import { describeSyncError } from '../api/repositories.ts'
-import { formatDate } from './repositoriesHelpers.ts'
+import type { CloneResult, RepositoriesResponse, RepositoryOut, SyncResult } from '../api/repositories.ts'
+import { describeCloneError, describeSyncError } from '../api/repositories.ts'
+import { failedIdsOf, formatDate, formatCloneSummary } from './repositoriesHelpers.ts'
 
 export interface RepositoriesViewProps {
   /** Initial list load in flight (no data yet). */
@@ -32,6 +34,22 @@ export interface RepositoriesViewProps {
   /** Last sync failure (unknown — mapped by describeSyncError). */
   syncError: unknown
   onSync: () => void
+  /** Clone mutation in flight ("클론 중…" + disabled). */
+  isCloning: boolean
+  /** Latest clone round result (null when never cloned in this page lifetime). */
+  cloneResult: CloneResult | null
+  /** Request-level clone failure (unknown — mapped by describeCloneError). */
+  cloneError: unknown
+  /** Page-lifetime cloned ids (§7.3 decision 9 — client-side Set<id>, never persisted). */
+  clonedIds: ReadonlySet<string>
+  /** Workspace-relative `owner/name` path per cloned id (§7.3 decision 6). */
+  clonePaths: ReadonlyMap<string, string>
+  /** Clone the current selection (§7.3 decision 1 — 1–100 ids per request). */
+  onClone: () => void
+  /** Re-call clone with only the latest round's failed ids (§7.3 decision 8). */
+  onRetryFailed: () => void
+  /** Re-send the failed request-level clone call (P1-4 다시 시도 pattern). */
+  onRetryClone: () => void
 }
 
 function VisibilityBadge({ visibility }: { visibility: RepositoryOut['visibility'] }) {
@@ -41,6 +59,55 @@ function VisibilityBadge({ visibility }: { visibility: RepositoryOut['visibility
     <span className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${styles}`}>
       {visibility}
     </span>
+  )
+}
+
+/**
+ * Per-row local clone state (Phase 2-2): "클론됨" badge + workspace path for
+ * cloned ids, and the latest-round failure (message + "재시도 가능" badge
+ * when the item error is retryable — §7.3 decision 8). Absent state renders
+ * as an em dash (missing data is not a negative fact, it is simply absent).
+ */
+function LocalStatusCell({
+  repoId,
+  clonedIds,
+  clonePaths,
+  cloneResult,
+}: {
+  repoId: string
+  clonedIds: ReadonlySet<string>
+  clonePaths: ReadonlyMap<string, string>
+  cloneResult: CloneResult | null
+}) {
+  const isCloned = clonedIds.has(repoId)
+  const localPath = clonePaths.get(repoId) ?? null
+  const item = cloneResult?.results.find((result) => result.repository_id === repoId) ?? null
+  const failure = item !== null && item.status === 'FAILED' ? item.error : null
+
+  if (!isCloned && failure === null) {
+    return <span className="text-gray-600">—</span>
+  }
+  return (
+    <div className="space-y-1">
+      {isCloned && (
+        <span className="inline-flex flex-wrap items-center gap-1">
+          <span className="inline-block rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800">
+            클론됨
+          </span>
+          {localPath !== null && <span className="text-xs text-gray-500">{localPath}</span>}
+        </span>
+      )}
+      {failure !== null && (
+        <span className="block text-xs text-red-700">
+          {failure.message}
+          {failure.retryable && (
+            <span className="ml-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
+              재시도 가능
+            </span>
+          )}
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -81,10 +148,16 @@ function RepositoryTable({
   data,
   selected,
   onToggleSelection,
+  clonedIds,
+  clonePaths,
+  cloneResult,
 }: {
   data: RepositoriesResponse
   selected: ReadonlySet<string>
   onToggleSelection: (id: string) => void
+  clonedIds: ReadonlySet<string>
+  clonePaths: ReadonlyMap<string, string>
+  cloneResult: CloneResult | null
 }) {
   return (
     <table className="mt-4 w-full text-left text-sm">
@@ -96,7 +169,8 @@ function RepositoryTable({
           <th className="pb-2 pr-4 font-medium">설명</th>
           <th className="pb-2 pr-4 font-medium">기본 브랜치</th>
           <th className="pb-2 pr-4 font-medium">업데이트</th>
-          <th className="pb-2 font-medium">마지막 동기화</th>
+          <th className="pb-2 pr-4 font-medium">마지막 동기화</th>
+          <th className="pb-2 font-medium">로컬</th>
         </tr>
       </thead>
       <tbody>
@@ -126,7 +200,15 @@ function RepositoryTable({
             <td className="py-2 pr-4 text-gray-600">{repo.description ?? '—'}</td>
             <td className="py-2 pr-4 text-gray-600">{repo.default_branch ?? '—'}</td>
             <td className="py-2 pr-4 text-gray-600">{formatDate(repo.updated_at_remote)}</td>
-            <td className="py-2 text-gray-600">{formatDate(repo.last_synced_at)}</td>
+            <td className="py-2 pr-4 text-gray-600">{formatDate(repo.last_synced_at)}</td>
+            <td className="py-2">
+              <LocalStatusCell
+                repoId={repo.id}
+                clonedIds={clonedIds}
+                clonePaths={clonePaths}
+                cloneResult={cloneResult}
+              />
+            </td>
           </tr>
         ))}
       </tbody>
@@ -145,9 +227,18 @@ export function RepositoriesView({
   syncResult,
   syncError,
   onSync,
+  isCloning,
+  cloneResult,
+  cloneError,
+  clonedIds,
+  clonePaths,
+  onClone,
+  onRetryFailed,
+  onRetryClone,
 }: RepositoriesViewProps) {
   const showFullError = error !== null && data === null
   const hasItems = data !== null && data.items.length > 0
+  const failedIds = failedIdsOf(cloneResult)
 
   return (
     <main className="mx-auto max-w-4xl p-8">
@@ -167,11 +258,34 @@ export function RepositoriesView({
         >
           {isSyncing ? '동기화 중…' : '동기화'}
         </button>
+        <button
+          type="button"
+          onClick={onClone}
+          disabled={selected.size === 0 || isCloning}
+          className="rounded bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+        >
+          {isCloning ? '클론 중…' : '클론'}
+        </button>
         {syncResult !== null && (
           <p role="status" className="text-sm text-gray-600">
             동기화 완료 — 가져옴 {syncResult.fetched} · 신규 {syncResult.created} · 업데이트{' '}
             {syncResult.updated} · 변경 없음 {syncResult.unchanged}
           </p>
+        )}
+        {cloneResult !== null && (
+          <p role="status" className="text-sm text-gray-600">
+            {formatCloneSummary(cloneResult)}
+          </p>
+        )}
+        {failedIds.length > 0 && (
+          <button
+            type="button"
+            onClick={onRetryFailed}
+            disabled={isCloning}
+            className="rounded border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            실패 재시도
+          </button>
         )}
         {syncError !== null && (
           <p role="alert" className="text-sm text-red-700">
@@ -179,6 +293,19 @@ export function RepositoriesView({
           </p>
         )}
       </div>
+
+      {cloneError !== null && (
+        <div role="alert" className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm">
+          <p className="text-red-700">{describeCloneError(cloneError)}</p>
+          <button
+            type="button"
+            onClick={onRetryClone}
+            className="mt-2 rounded bg-red-700 px-3 py-1.5 text-white hover:bg-red-800"
+          >
+            다시 시도
+          </button>
+        </div>
+      )}
 
       {showFullError ? (
         <ErrorState error={error} onRetry={onRetry} />
@@ -194,7 +321,14 @@ export function RepositoriesView({
           ) : hasItems ? (
             <>
               <p className="mt-4 text-sm text-gray-500">{selected.size}개 선택됨</p>
-              <RepositoryTable data={data} selected={selected} onToggleSelection={onToggleSelection} />
+              <RepositoryTable
+                data={data}
+                selected={selected}
+                onToggleSelection={onToggleSelection}
+                clonedIds={clonedIds}
+                clonePaths={clonePaths}
+                cloneResult={cloneResult}
+              />
             </>
           ) : data !== null ? (
             <EmptyState />

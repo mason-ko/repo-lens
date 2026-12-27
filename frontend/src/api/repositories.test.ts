@@ -7,12 +7,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiBaseUrl } from '../config.ts'
 import {
   ApiRequestError,
+  cloneRepositories,
+  describeCloneError,
   describeSyncError,
   fetchRepositories,
   syncRepositories,
 } from './repositories.ts'
-import type { RepositoryOut, SyncResult } from './repositories.ts'
-import { jsonResponse, makeRepository } from '../test/fixtures.ts'
+import type { CloneResult, RepositoryOut, SyncResult } from './repositories.ts'
+import { jsonResponse, makeCloneItem, makeCloneResult, makeFailedCloneItem, makeRepository } from '../test/fixtures.ts'
 
 const repo: RepositoryOut = makeRepository()
 
@@ -141,6 +143,80 @@ describe('syncRepositories (POST /repositories/sync)', () => {
     const error = await captureError(syncRepositories())
 
     expect(error.code).toBe('AUTH_FAILED')
+  })
+})
+
+describe('cloneRepositories (POST /repositories/clone)', () => {
+  const otherRepo = makeRepository({
+    id: '00000000-0000-4000-8000-000000000002',
+    full_name: 'mason/other',
+  })
+
+  it('POSTs the contract URL with {"repository_ids"} and parses the response', async () => {
+    const body: CloneResult = makeCloneResult()
+    const fetchMock = stubFetch(() => jsonResponse(200, body))
+
+    const result = await cloneRepositories([repo.id])
+
+    expect(fetchMock).toHaveBeenCalledWith(`${apiBaseUrl}/repositories/clone`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ repository_ids: [repo.id] }),
+    })
+    expect(result).toEqual(body)
+  })
+
+  it('resolves partial failure as 200 + per-item FAILED (no request-level error)', async () => {
+    const body = makeCloneResult({
+      results: [makeCloneItem(), makeFailedCloneItem({ repository_id: otherRepo.id })],
+    })
+    stubFetch(() => jsonResponse(200, body))
+
+    const result = await cloneRepositories([repo.id, otherRepo.id])
+
+    expect(result.succeeded).toBe(1)
+    expect(result.failed).toBe(1)
+    expect(result.results[1].status).toBe('FAILED')
+    expect(result.results[1].local_path).toBeNull()
+    expect(result.results[1].error?.code).toBe('NETWORK')
+    expect(result.results[1].error?.retryable).toBe(true)
+  })
+
+  it('normalizes request-level non-2xx (FastAPI validation array detail) via ApiRequestError', async () => {
+    stubFetch(() => jsonResponse(422, { detail: [{ msg: 'field required' }] }))
+
+    const error = await captureError(cloneRepositories([repo.id]))
+
+    expect(error.status).toBe(422)
+    expect(error.code).toBe('HTTP_422')
+    expect(error.message).toBe('요청 실패 (HTTP 422)')
+  })
+
+  it('raises NETWORK_ERROR when fetch itself fails (backend down)', async () => {
+    stubFetch(() => Promise.reject(new TypeError('Failed to fetch')))
+
+    const error = await captureError(cloneRepositories([repo.id]))
+
+    expect(error.status).toBe(0)
+    expect(error.code).toBe('NETWORK_ERROR')
+  })
+})
+
+describe('describeCloneError', () => {
+  it('passes through the normalized message for request-level failures', () => {
+    const message = describeCloneError(
+      new ApiRequestError(0, 'NETWORK_ERROR', '백엔드 서버에 연결할 수 없습니다', null),
+    )
+    expect(message).toContain('백엔드')
+  })
+
+  it('falls back to a generic message when the error carries none', () => {
+    expect(describeCloneError(new ApiRequestError(500, 'HTTP_500', '', null))).toContain('클론 중')
+  })
+
+  it('handles non-ApiRequestError values', () => {
+    expect(describeCloneError('boom')).toContain('알 수 없는')
+    expect(describeCloneError(null)).toContain('알 수 없는')
   })
 })
 

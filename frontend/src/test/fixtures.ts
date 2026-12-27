@@ -1,9 +1,10 @@
 /**
- * Shared test fixtures (Phase 1-4). Contract-shaped `RepositoryOut` values
- * for fetch-mock and render tests. Colocated under src/test/ by worker
- * decision — no test framework directory existed before this task.
+ * Shared test fixtures (Phase 1-4, Phase 2-2 clone). Contract-shaped
+ * `RepositoryOut` and clone-result values for fetch-mock and render tests.
+ * Colocated under src/test/ by worker decision — no test framework directory
+ * existed before this task.
  */
-import type { RepositoryOut } from '../api/repositories.ts'
+import type { CloneItemResult, CloneResult, RepositoryOut } from '../api/repositories.ts'
 
 export function makeRepository(overrides: Partial<RepositoryOut> = {}): RepositoryOut {
   return {
@@ -33,4 +34,40 @@ export function jsonResponse(status: number, body: unknown): Response {
     status,
     headers: { 'content-type': 'application/json' },
   })
+}
+
+/** A SUCCEEDED clone item (contract shape, §7.3 pinned block). */
+export function makeCloneItem(overrides: Partial<CloneItemResult> = {}): CloneItemResult {
+  return {
+    repository_id: '00000000-0000-4000-8000-000000000001',
+    status: 'SUCCEEDED',
+    operation: 'clone',
+    local_path: 'mason/repo-lens',
+    error: null,
+    ...overrides,
+  }
+}
+
+/** A FAILED clone item with a retryable NETWORK error by default. */
+export function makeFailedCloneItem(overrides: Partial<CloneItemResult> = {}): CloneItemResult {
+  return makeCloneItem({
+    status: 'FAILED',
+    local_path: null,
+    error: { code: 'NETWORK', message: '네트워크 오류', retryable: true },
+    ...overrides,
+  })
+}
+
+/**
+ * A clone round result; counts default to the results array (override both
+ * to exercise the contract's explicit `succeeded`/`failed` fields).
+ */
+export function makeCloneResult(overrides: Partial<CloneResult> = {}): CloneResult {
+  const results = overrides.results ?? [makeCloneItem()]
+  return {
+    results,
+    succeeded: results.filter((item) => item.status === 'SUCCEEDED').length,
+    failed: results.filter((item) => item.status === 'FAILED').length,
+    ...overrides,
+  }
 }

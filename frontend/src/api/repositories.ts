@@ -21,6 +21,18 @@
  * - 401 {"code": "AUTH_FAILED", ...} — GitHub 401/403, GITHUB_TOKEN 미설정
  * - 429 {"code": "RATE_LIMITED", "retry_after": ...} — GitHub rate limit
  * - 502 {"code": "GITHUB_UNREACHABLE", ...} — 네트워크 오류/5xx
+ *
+ * POST /repositories/clone  (Phase 2-2 — backend lands in P2-3 with this same
+ * pinned contract; PROJECT_CONTEXT.md §7.3 decisions 1/8/9/11)
+ * body: {"repository_ids": ["<uuid>", ...]}  — 1–100 ids per request
+ * 200 → {"results": [CloneItemResult], "succeeded": <int>, "failed": <int>}
+ * CloneItemResult: repository_id(string/uuid), status("SUCCEEDED"|"FAILED"),
+ *   operation("clone"|"update"), local_path(string|null),
+ *   error(null | {"code": CloneErrorCode, "message": string, "retryable": bool})
+ * CloneErrorCode: NOT_FOUND | AUTH_FAILED | GIT_NOT_FOUND | TIMEOUT | NETWORK |
+ *   PATH_CONFLICT | DIRECTORY_NOT_EMPTY | MERGE_DIVERGED | INVALID_NAME | UNKNOWN
+ * 부분 실패는 200 + 항목별 FAILED (요청 수준 404 없음); 요청 수준 실패
+ * (fetch throw / non-2xx)는 위 ApiRequestError 정규화를 그대로 재사용.
  * ```
  *
  * The frontend never handles GitHub tokens — auth failures are surfaced as
@@ -72,6 +84,50 @@ export interface SyncResult {
   created: number
   updated: number
   unchanged: number
+}
+
+/**
+ * Clone error codes — enum pinned in PROJECT_CONTEXT.md §7.3 (mirrored in the
+ * P2-2/P2-3 specs; do not drift).
+ */
+export type CloneErrorCode =
+  | 'NOT_FOUND'
+  | 'AUTH_FAILED'
+  | 'GIT_NOT_FOUND'
+  | 'TIMEOUT'
+  | 'NETWORK'
+  | 'PATH_CONFLICT'
+  | 'DIRECTORY_NOT_EMPTY'
+  | 'MERGE_DIVERGED'
+  | 'INVALID_NAME'
+  | 'UNKNOWN'
+
+/**
+ * Per-item clone error (§7.3 decisions 1/8): `retryable` drives the row-level
+ * "재시도 가능" badge and the failed-retry selection.
+ */
+export interface CloneItemError {
+  code: CloneErrorCode
+  message: string
+  retryable: boolean
+}
+
+/** One clone/update outcome per requested repository id. */
+export interface CloneItemResult {
+  /** string/uuid */
+  repository_id: string
+  status: 'SUCCEEDED' | 'FAILED'
+  operation: 'clone' | 'update'
+  /** Workspace-relative `owner/name` (§7.3 decision 6) — null when not cloned. */
+  local_path: string | null
+  error: CloneItemError | null
+}
+
+/** POST /repositories/clone 200 body: `{"results": [CloneItemResult], "succeeded", "failed"}`. */
+export interface CloneResult {
+  results: CloneItemResult[]
+  succeeded: number
+  failed: number
 }
 
 /**
@@ -171,6 +227,20 @@ export function syncRepositories(): Promise<SyncResult> {
 }
 
 /**
+ * `POST /repositories/clone` → `{"results", "succeeded", "failed"}`.
+ * 1–100 ids per request (§7.3 decision 1). Partial failure arrives as 200 +
+ * per-item FAILED — it is not a request-level error; request-level failures
+ * (fetch throw / non-2xx) reuse the `ApiRequestError` normalization above.
+ */
+export function cloneRepositories(repositoryIds: string[]): Promise<CloneResult> {
+  return request<CloneResult>('/repositories/clone', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ repository_ids: repositoryIds }),
+  })
+}
+
+/**
  * Human-readable guidance for a sync failure, keyed by contract error code
  * (PROJECT_CONTEXT.md §7.2 decision 6). Mentions GITHUB_TOKEN only as
  * configuration guidance — the frontend never reads or sends tokens.
@@ -193,4 +263,18 @@ export function describeSyncError(error: unknown): string {
     }
   }
   return '동기화 중 알 수 없는 오류가 발생했습니다.'
+}
+
+/**
+ * Human-readable guidance for a request-level clone failure (fetch throw /
+ * non-2xx), mirroring the `describeSyncError` convention. Per-item clone
+ * errors carry their own contract `message` and are rendered as-is; clone
+ * request-level codes are not pinned (the endpoint lands in P2-3), so unknown
+ * codes pass the backend message through.
+ */
+export function describeCloneError(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    return error.message || '클론 중 오류가 발생했습니다.'
+  }
+  return '클론 중 알 수 없는 오류가 발생했습니다.'
 }

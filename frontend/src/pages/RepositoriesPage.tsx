@@ -1,19 +1,44 @@
 /**
- * Repositories page container (Phase 1-4, DEVELOPMENT_PLAN Phase 1 작업 7).
+ * Repositories page container (Phase 1-4, Phase 2-2 clone wiring).
  *
  * Wires the react-query hooks to the presentational view. Selection state is
  * plain component state — client-side only per PROJECT_CONTEXT.md §7.2
- * decision 5 (persistence starts in Phase 2; never write it to storage).
+ * decision 5 / §7.3 decision 9 (never persisted, no localStorage). Clone
+ * state accumulates the same way: §7.3 decision 11 keeps GET /repositories
+ * unchanged (no `local_path` in the list contract), so per-row clone state
+ * (cloned ids + local paths) comes from clone responses and lives for the
+ * page lifetime only (§7.3 decision 9).
  */
 import { useState } from 'react'
-import { useRepositories, useSyncRepositories } from '../hooks/useRepositories.ts'
-import { toggleSelection } from './repositoriesHelpers.ts'
+import { useCloneRepositories, useRepositories, useSyncRepositories } from '../hooks/useRepositories.ts'
+import {
+  applyCloneResult,
+  failedIdsOf,
+  toggleSelection,
+  type CloneRowState,
+} from './repositoriesHelpers.ts'
 import { RepositoriesView } from './RepositoriesView.tsx'
 
 function RepositoriesPage() {
   const repositories = useRepositories()
   const sync = useSyncRepositories()
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
+  const [cloneState, setCloneState] = useState<CloneRowState>(() => ({
+    clonedIds: new Set(),
+    clonePaths: new Map(),
+  }))
+  // Ids of the last clone request — the request-level "다시 시도" re-sends
+  // the same ids (P1-4 pattern: retry the failed request, not a new selection).
+  const [lastCloneIds, setLastCloneIds] = useState<string[]>([])
+
+  const clone = useCloneRepositories((result) => {
+    setCloneState((prev) => applyCloneResult(prev, result))
+  })
+
+  const startClone = (ids: string[]) => {
+    setLastCloneIds(ids)
+    clone.mutate(ids)
+  }
 
   return (
     <RepositoriesView
@@ -27,6 +52,14 @@ function RepositoriesPage() {
       syncResult={sync.data ?? null}
       syncError={sync.error}
       onSync={() => void sync.mutate()}
+      isCloning={clone.isPending}
+      cloneResult={clone.data ?? null}
+      cloneError={clone.error}
+      clonedIds={cloneState.clonedIds}
+      clonePaths={cloneState.clonePaths}
+      onClone={() => startClone([...selected])}
+      onRetryFailed={() => startClone(failedIdsOf(clone.data ?? null))}
+      onRetryClone={() => startClone(lastCloneIds)}
     />
   )
 }

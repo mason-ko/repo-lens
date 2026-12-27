@@ -1,9 +1,10 @@
 /**
- * Pure helpers for the repositories list UI (Phase 1-4).
+ * Pure helpers for the repositories list UI (Phase 1-4, Phase 2-2 clone).
  *
  * Kept in a separate module from the view components so `react/only-export-components`
  * stays clean and the logic is unit-testable without rendering.
  */
+import type { CloneResult } from '../api/repositories.ts'
 
 /**
  * Toggle a repository id in the selection set (immutable).
@@ -35,4 +36,51 @@ export function formatDate(iso: string | null): string {
   if (iso === null) return '—'
   const date = iso.slice(0, 10)
   return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '—'
+}
+
+/**
+ * Accumulated page-lifetime clone state (§7.3 decision 9 — client-side only,
+ * never persisted, no localStorage). §7.3 decision 11 keeps GET
+ * /repositories unchanged (no `local_path` in the list contract), so per-row
+ * clone state can only come from clone responses and must accumulate on the
+ * client across rounds.
+ */
+export interface CloneRowState {
+  /** Set<id> of repositories with at least one successful clone/update. */
+  clonedIds: ReadonlySet<string>
+  /** Workspace-relative `owner/name` path per cloned id (§7.3 decision 6). */
+  clonePaths: ReadonlyMap<string, string>
+}
+
+/**
+ * Merge one clone round result into the accumulated state: successful items
+ * with a `local_path` add their id and path. Entries are never removed, so a
+ * row keeps its badge/path even when a later round fails for it (e.g. an
+ * update hitting MERGE_DIVERGED — the repository is still local). Immutable.
+ */
+export function applyCloneResult(prev: CloneRowState, result: CloneResult): CloneRowState {
+  const clonedIds = new Set(prev.clonedIds)
+  const clonePaths = new Map(prev.clonePaths)
+  for (const item of result.results) {
+    if (item.status === 'SUCCEEDED' && item.local_path !== null) {
+      clonedIds.add(item.repository_id)
+      clonePaths.set(item.repository_id, item.local_path)
+    }
+  }
+  return { clonedIds, clonePaths }
+}
+
+/**
+ * Ids that FAILED in the given round — the "실패 재시도" selection. §7.3
+ * decision 8: retry re-calls the idempotent clone endpoint with only the
+ * failed ids. Null (never cloned) yields an empty list.
+ */
+export function failedIdsOf(result: CloneResult | null): string[] {
+  if (result === null) return []
+  return result.results.filter((item) => item.status === 'FAILED').map((item) => item.repository_id)
+}
+
+/** Summary string `클론 성공 N · 실패 N` (mirrors the sync 요약 convention). */
+export function formatCloneSummary(result: CloneResult): string {
+  return `클론 성공 ${result.succeeded} · 실패 ${result.failed}`
 }

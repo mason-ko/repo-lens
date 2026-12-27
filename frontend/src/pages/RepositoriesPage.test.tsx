@@ -58,4 +58,20 @@ describe('RepositoriesPage container', () => {
 
     expect(html).toContain('저장소가 없습니다')
   })
+
+  it('renders the clone button disabled with an empty selection (Phase 2-2 wiring)', () => {
+    const repo = makeRepository({ full_name: 'mason/cached-repo' })
+    const client = new QueryClient()
+    client.setQueryData(repositoriesQueryKey, { items: [repo], count: 1 })
+
+    const html = renderPage(client)
+
+    expect(html).toContain('클론')
+    // [buttons] = [동기화, 클론] — clone is disabled while nothing is selected.
+    const buttons = html.split('<button').slice(1)
+    expect(buttons[1]).toContain('disabled=""')
+    // No clone round has run: the 로컬 column shows the em dash, not "null".
+    expect(html).not.toContain('클론됨')
+    expect(html).not.toContain('null')
+  })
 })

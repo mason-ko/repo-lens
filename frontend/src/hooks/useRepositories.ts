@@ -6,7 +6,12 @@
  * / jsdom in the dependency set, and adding one is out of scope for this task).
  */
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { fetchRepositories, syncRepositories } from '../api/repositories.ts'
+import {
+  cloneRepositories,
+  fetchRepositories,
+  syncRepositories,
+  type CloneResult,
+} from '../api/repositories.ts'
 
 /** Single query key for the repositories list (GET /repositories). */
 export const repositoriesQueryKey = ['repositories'] as const
@@ -42,4 +47,31 @@ export function useRepositories() {
 export function useSyncRepositories() {
   const queryClient = useQueryClient()
   return useMutation(syncMutationOptions(queryClient))
+}
+
+/**
+ * Mutation options for POST /repositories/clone (§7.3 decision 1 — the list
+ * query is NOT invalidated: §7.3 decision 11 keeps GET /repositories
+ * unchanged, so per-row clone state lives in clone responses only).
+ * `onCloned` receives each round's result so the caller can accumulate the
+ * page-lifetime client-side clone state (§7.3 decision 9 — never persisted).
+ * Partial failure (200 + per-item FAILED) is a success path, not a
+ * request-level error.
+ */
+export function cloneMutationOptions(onCloned?: (result: CloneResult) => void) {
+  return {
+    mutationFn: cloneRepositories,
+    onSuccess: (result: CloneResult) => {
+      onCloned?.(result)
+    },
+  }
+}
+
+/**
+ * POST /repositories/clone mutation; `onCloned` accumulates cloned ids and
+ * local paths after each round, and the mutation result carries the round
+ * summary (`succeeded/failed` + per-item results) for the UI.
+ */
+export function useCloneRepositories(onCloned?: (result: CloneResult) => void) {
+  return useMutation(cloneMutationOptions(onCloned))
 }
