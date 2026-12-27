@@ -3,9 +3,9 @@
 > Compact recovery snapshot of project-wide facts. Orca runtime records remain
 > authoritative for live Run/Task/Dispatch status. Update after meaningful transitions.
 
-- **Project:** RepoLens — Phase 2 완료, Phase 3 준비 (정적 분석 엔진)
-- **Objective:** Phase 2: 선택 저장소 전용 Workspace clone/update, 경로 검증, Git CLI 인자 안전, 실패 보고·재시도
-- **Current milestone:** M3 완료 — Phase 2 QA APPROVED, push+CI 관측 중 → Phase 3 착수
+- **Project:** RepoLens — Phase 3 구현 (Static Analysis Engine)
+- **Objective:** Phase 3: 파일 트리 스캔·통계·언어 감지·매니페스트/의존성·문서/테스트/CI 탐지·git 이력·분석 한도, Fixture 저장소 5개+ 검증
+- **Current milestone:** M4 진행 중 — Phase 2 완료·검증·push·CI green(symlink 테스트 CI 실실행 포함), Phase 3 Run 생성 + Wave 1 디스패치
 - **Overall status:** IN_PROGRESS
 - **Last updated:** 2026-12-27
 
@@ -14,22 +14,22 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- Phase 2 체크포인트: QA 보고서 커밋 완료, push + CI 관측 진행 → Phase 3 Run 생성·스펙 작성·Wave 1 디스패치
-- QA 잔여(비차단): 실계정 clone/update 검증 = 사용자 대기(GITHUB_TOKEN), symlink 테스트는 CI ubuntu에서 실행 예정
+- Phase 3 Wave 1 병렬 디스패치: P3-1 Analysis 도메인+마이그레이션+영속화 ∥ P3-2 스캐너 코어(트리·통계·언어·한도) — 파일 트리 분리
+- Wave 예정: P3-3 탐지기+git 이력 → P3-4 서비스 오케스트레이션+5 fixture 검증 → P3-5 문서 → P3-6 QA 게이트
 
 ## Blockers / decisions
-- 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 (1) Phase 1 실계정 sync 1회 실측 (2) Phase 2 실계정 clone+update 멱등 실측 (3) "실제 보유 레포 생태계 확인"에 따른 Phase 3 언어 지원 범위 확정 가능
-- QA 발견 6 수락: subprocess 실행은 runner.py:127 전용 실증 — 타 파일 6건 매칭은 비실행 언급(독스트링/주석/테스트명), 규칙 의도 충족
-- 제품 오너 전달 대기 항목: §7.3 결정 1 DATA_MODEL gap(clone-job/error 엔티티 부재 — 오류 이력 영속화 시 신규 테이블 필요)
-- 이월 유지: httpx2(Starlette 외부 제약), script.py.mako, 동시성 잠금, jsdom/testing-library 의존성, 기동 로그 port 필드 격차, stderr whitelist 오탐 가능(§9 한계 수록됨)
+- 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 (1) Phase 1 실계정 sync (2) Phase 2 실계정 clone+update 멱등 (3) "실제 보유 레포 생태계 확인"에 따른 Phase 3 언어 지원 범위 확정 (§7.4 결정 2 baseline: Python+JS/TS 우선, 타 생태계는 매니페스트 존재 탐지만 → 의존성 UNKNOWN)
+- §7.4 결정 10건 기록(64a9d3b): API 엔드포인트 없음(Phase 7 이월), availability 규율(ABSENT=확실한 부재 / UNKNOWN=수집 실패·한도·미지원 / 실패를 부재로 취급 금지), 한도 상수(1MiB/10,000파일/제외 디렉토리/symlink 미추적), git 이력은 P2-1 runner 읽기 전용, 동기 실행+§8 status 부분집합, category 9종
+- 제품 오너 전달 대기 항목: §7.3 DATA_MODEL gap(clone-job/error 엔티티), Phase 3 언어 범위 재확신 시점
+- 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- push + CI 관측(Phase 2 첫 run — symlink 테스트 CI에서 실실행 예정) → Phase 3 체크포인트 보고 → Phase 3 착수(정적 분석 엔진: 파일 트리·통계·언어 감지·매니페스트·의존성·문서·테스트·CI 탐지 + git 이력 + 한도/제외 패턴, 완료 조건: 실제 또는 Fixture 저장소 5개 분석 + 원본 대조 + UNKNOWN/ABSENT 구분)
+- P3-1/P3-2 settlement(보고서 검증 → 독립 재실행 → 커밋) → P3-3 스펙·디스패치 → P3-4 → 문서 → QA → Phase 3 체크포인트
 
 ## Recent completed work
-- 2026-12-27: P2-5 QA settlement — 판정 APPROVED, 완료 조건 5건 + 계약 8건(193+1skip/76 기대값 일치) + smoke 10종 + 문서 10건 + 안전 4항목(시크릿 0·control 7/7), 비차단 관찰 8건 기록
-- 2026-12-27: P2-4 settlement (8c27d68) — DEVELOPMENT.md §9(+149 순수 삽입) + README 항목 8 + 인용 행 3, 61행 대조표 + 독립 spot check 7건 일치, 오염 0건, 문서 불일치 발견(ARCHITECTURE §7→실제 §5)을 무수정으로 처리
-- 2026-12-27: P2-3 settlement (3b8e927) — 클론 서비스+API 5파일, pytest 193 passed+1 skipped 독립 재실행, worker 결정 10건 수락(D2 AUTH_FAILED 우선 순서)
-- 2026-12-27: P2-1 settlement (ebeebdd) + P2-2 settlement (9536870) — git 인프라 143+1skip / 클론 UI 76/76
+- 2026-12-27: Phase 2 완료 — QA APPROVED(2619787) + push(04bab0b..2fcc97d) + CI run 52085870322 green(pytest 194 passed **0 skipped** — symlink 테스트 CI ubuntu 실실행 통과, vitest 76/76, build ✓)
+- 2026-12-27: P2-5 QA settlement — 발견 8건 비차단 기록, 발견 6(subprocess 키워드 범위) 수락: 실행은 runner.py:127 전용 실증
+- 2026-12-27: P2-4 (8c27d68)·P2-3 (3b8e927)·P2-1 (ebeebdd)·P2-2 (9536870) settlement — Phase 2 Wave 1–4 완료
+- 2026-12-27: Phase 2 체크포인트 + Phase 3 착수 — §7.4 결정 10건(64a9d3b), §1 갱신, Run 생성, Wave 1 스펙 2건
 - 2026-12-27: Phase 1 완료 — QA APPROVED(12b6f7b) + push + CI run 52082614708 green
 - 2026-12-21: Phase 0 완료·검증 — QA APPROVED + push(16커밋) + CI 첫 run green(20/20 step)

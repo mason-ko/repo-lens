@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** Phase 3 prep (Orca runtime 참조 — `.orca/local/run.md` 갱신 필요)
-- **Dispatch ID (runtime hint, machine-local):** NONE — Phase 3 Wave 1 스펙 작성 중
-- **Title:** Phase 2 완료 체크포인트 → Phase 3 (Static Analysis Engine) 착수
-- **Role:** coordinator
-- **Status:** Phase 2 QA APPROVED — push+CI 관측 후 Phase 3 Run 생성·Wave 1 디스패치 예정
-- **Acceptance criteria:** Phase 3 목표: 파일 트리 스캔, 통계, 언어 감지, 매니페스트/의존성/문서/테스트/CI 탐지, git 이력, 한도·제외 패턴 — 완료 조건: 실제 또는 Fixture 저장소 5개 분석, 원본 대조, UNKNOWN/ABSENT 구분
-- **Relevant context:** PRODUCT 문서 읽기 필요(PRD 분석 FR, ARCHITECTURE §4/§5, DATA_MODEL RepositoryFact/AnalysisRun) — 언어 지원 범위 결정(§7.4) 포함. 사용자 대기: GITHUB_TOKEN(실레포 생태계 확인 + 실계정 검증)
-- **Report:** `.orca/state/reports/` — P2 전 보고서 커밋됨
+- **Task ID (runtime hint, machine-local):** P3-1 + P3-2 (Orca runtime 참조 — `.orca/local/run.md`)
+- **Dispatch ID (runtime hint, machine-local):** Wave 1 병렬 2건
+- **Title:** Phase 3 Wave 1 — P3-1 Analysis 도메인+마이그레이션 ∥ P3-2 스캐너 코어
+- **Role:** implementer ×2 (파일 트리 분리: domain/analysis+alembic+persistence ∥ infrastructure/analyzers+filesystem)
+- **Status:** IN_PROGRESS — Run 바인딩은 `.orca/local/run.md` 참조
+- **Acceptance criteria:** `.orca/tmp/spec-p3-domain.md` (AnalysisRun/RepositoryFact 모델·마이그레이션·영속화 헬퍼, 기존 194 유지) + `.orca/tmp/spec-p3-scanner.md` (트리 스캔·한도·언어 감지 순수 수집기, 네트워크 0·코드 실행 0)
+- **Relevant context:** PROJECT_CONTEXT §7.4 결정 2/3/4/6/7/8. Wave 2 P3-3(탐지기+git 이력)은 Wave 1 settlement 후
+- **Report:** `.orca/state/reports/` — implementer 보고서 2건
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
