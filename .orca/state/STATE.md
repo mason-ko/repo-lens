@@ -14,8 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 4 complete and verified** — QA APPROVED (e3a903c, blocking 0건): 전 스택 커맨드 계약 8종 exit 0(489+4/76/76), 안전 감사 위반 0, Evidence 규율 검증 완료, 완료 조건 :124-127 4건 전부 충족, 오염 0건, 크로스-phase 일관성 0 위반
-- **Phase 5 다음**: LLM Adapter(§6 validation rules :218-225 사용) — DEVELOPMENT_PLAN Phase 5 작업 착수
+- **Phase 5-1 complete** — LLM Adapter 인프라 (2f2b6c7): OpenAIClient(httpx), 예외 계층(LLMAdapterError/TimeoutError/ParseError + 200-char masked snippets), dataclasses(ChatMessage/ChatCompletionResponse), 20 tests(509+4 full suite, baseline 489+4 preserved), 보안 규율 준수(API key never logged, snippet masking)
+- **Phase 5 다음**: P5-2 Context Builder — DEVELOPMENT_PLAN Phase 5 작업 4-5(Evaluation Context + Prompt Version 관리), P5-3 출력 스키마(작업 6-7 Pydantic schema + Evidence ID 참조 검증)
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
@@ -27,12 +27,14 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- Phase 5 착수: DEVELOPMENT_PLAN Phase 5 작업 확인 → 스펙 작성 → 디스패치(LLM Adapter — §6 validation rules 사용, Evidence ID 참조 검증)
+- P5-2 스펙 작성·디스패치: Context Builder(EVALUATION_CONTEXT 상수 + 빌더 함수) + Prompt Version 관리(프롬프트 템플릿 + 버전 상수) — DEVELOPMENT_PLAN :132-133(작업 4-5)
+- P5-3 스펙 작성·디스패치: Pydantic 출력 스키마 + Evidence ID 참조 검증 — DEVELOPMENT_PLAN :134-135(작업 6-7)
 - Phase 4 체크포인트 완료: QA APPROVED + push + PROJECT_CONTEXT §1 갱신(Phase 4 complete) — 오너 보고서(DATA_MODEL fact_key gap + GITHUB_METADATA ruling)는 STATE 이월 기록으로 충분
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: **Phase 5-1 settlement** (2f2b6c7) — LLM Adapter 인프라(OpenAIClient httpx + 예외 계층 LLMAdapterError/TimeoutError/ParseError + 200-char masked snippets + dataclasses ChatMessage/ChatCompletionResponse), 20 tests(509+4 full suite, baseline 489+4 preserved), 보안 규율 준수(API key never logged, snippet masking), worker 결정 7건 수락(config.py 무수정 — 기존 Phase 0-3 설정 보존, API key private, http_client injection, max_tokens None omit, ValueError catch, model fallback, doc-reference discrepancies flag), 오염 0건
 - 2026-12-27: **Phase 4 complete** — QA APPROVED (e3a903c, blocking 0건): 전 스택 489+4/76/76 정확 일치, 안전 감사 위반 0(shell=True 0·토큰 로깅 0·읽기 전용 git만·네트워크 0·GitHub 쓰기 0·시크릿 0), Evidence 규율 위반 0(실패→ABSENT 0·status 매핑·first-wins·40-hex·locator 관행), 완료 조건 :124-127 4건 전부 충족, 오염 0건(문서 228행+보고서 5건+소스 16건), 크로스-phase 일관성 0 위반. **Phase 4 산출물**: Evidence 모델 12필드+마이그레이션(ad7dcf45b38f)+영속화 헬퍼(P4-1) / issuer 5 source_type 발급+coverage grounding+content_hash sha256(P4-2) / lookup+validate API(P4-3) / 완료 조건 검증+GIT_HISTORY locator 조정(P4-4) / DEVELOPMENT.md §11 문서화(P4-5)
 - 2026-12-27: Phase 4-5 settlement (c8aed06) — DEVELOPMENT.md §11 "Evidence Engine (Phase 4)" 추가(+228/-0 pure insertion, H3 4종 + 인용 대조표 4행 22→26), H2 11→12, 오염 scan 0건, 전 수치 실측(상수 행번호/commit hash/테스트 80건/전역 489+4), worker 결정 9건 전부 수락
 - 2026-12-27: Phase 4-4 settlement (37112c0) — GIT_HISTORY locator 조정(issuer `locator_json={"commit_sha": <40-hex>}` 기록, P4-3 validator 관례 정합) + 완료 조건 검증 통합 테스트 7건(coverage/run 격리/거부/integration flow/locator), 전역 489 passed+4 skipped 독립 재실행 일치, 오염 0건(소스 3파일+보고서 1건 스캔 클린), worker 결정 9건 전부 수락. **Phase 4 완료 조건 4건(:124-127) 모두 통합 검증 완료**
