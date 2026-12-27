@@ -4,7 +4,7 @@
 
 - **Name:** RepoLens (Repository Intelligence)
 - **One-line description:** A local-first AI tool that analyzes multiple Git repositories and explains their technical characteristics, implementation completeness, maintenance value, and portfolio value with evidence, helping decide what to keep, improve, archive, or delete.
-- **Current phase:** Implementation — design documents are placed and internally consistent; Phase 0 (project foundation) is complete and verified (QA APPROVED + CI first run green, 2026-12-21); Phase 1 (GitHub Repository Discovery), Phase 2 (Local Repository Manager), and Phase 3 (Static Analysis Engine) are complete and verified (QA APPROVED + CI green for all, 2026-12-27); Phase 4 (Evidence Engine) is starting per `docs/DEVELOPMENT_PLAN.md`.
+- **Current phase:** Implementation — design documents are placed and internally consistent; Phase 0 (project foundation) is complete and verified (QA APPROVED + CI first run green, 2026-12-21); Phase 1 (GitHub Repository Discovery), Phase 2 (Local Repository Manager), Phase 3 (Static Analysis Engine), and Phase 4 (Evidence Engine) are complete and verified (QA APPROVED + CI green for all, 2026-12-27); Phase 5 (LLM Adapter) is starting per `docs/DEVELOPMENT_PLAN.md`.
 - **Primary owner:** The product owner (repository user) reviews and approves; implementation is done by a local AI coding agent following `docs/DEVELOPMENT_PLAN.md` and the RepoLens rules in `AGENTS.md`.
 
 ## 2. Goal and users
