@@ -22,7 +22,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import analysis, evidence, health, repositories
+from app.api.routes import analysis, evaluation, evidence, health, repositories
 from app.core.config import Settings
 from app.infrastructure.database.session import build_engine, build_session_factory
 
@@ -77,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(repositories.router)
     app.include_router(evidence.router)
     app.include_router(analysis.router)
+    app.include_router(evaluation.router)
     return app
 
 
