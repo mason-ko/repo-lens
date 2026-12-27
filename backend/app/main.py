@@ -24,6 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
     analysis,
+    comparison,
     decision,
     evaluation,
     evidence,
@@ -96,6 +97,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(evaluation.router)
     app.include_router(decision.router)
     app.include_router(reevaluation.router)
+    # Comparison router placement (worker decision, Phase 8-5): adjacent
+    # to the reevaluation trigger (both are synchronous Flow triggers);
+    # route order does not affect matching (disjoint paths).
+    app.include_router(comparison.router)
     app.include_router(settings_routes.router)
     return app
 
