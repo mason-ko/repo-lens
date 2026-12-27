@@ -70,6 +70,8 @@ MVP는 저장소 수집, 정적 분석, 근거 관리, AI 평가, 추천 검토,
 5. 프론트엔드 (cwd `frontend/`): `npm ci` → `npm run dev` → `http://localhost:5173/`
 6. 검증: 명령 계약 8건(백엔드 install/lint/format/test, 프론트 install/lint/test/build —
    전부 exit 0 기대) — `docs/DEVELOPMENT.md` §검증 명령 계약 표
+7. Phase 1(저장소 목록·동기화): `.env`에 `GITHUB_TOKEN` 설정 후 저장소 목록 페이지 동기화
+   버튼 또는 `POST /repositories/sync`로 동기화 — `docs/DEVELOPMENT.md` §8 참조
 
 ## 기술 스택 초안
 

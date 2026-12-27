@@ -153,6 +153,105 @@ step 이름 관례는 `'<역할> (command #N: <명령>)'`이다 — Actions UI�
   (2회 검증) — 두 방식 모두 사용 가능하나 포트 해제 확인은 필수이다.
 - Git Bash `$!`에 대한 경고는 유효하다(P0-5 Risks #1).
 
+## 8. 저장소 동기화 (Phase 1)
+
+Phase 1(GitHub Repository Discovery) 기능의 로컬 사용·검증 안내이다. 전제: §2–§3 부트스트랩
+완료 — 백엔드 `http://127.0.0.1:8000`(§2 항목 6), 프론트 dev 서버 `http://localhost:5173/`
+(§3 항목 3). 이 절의 모든 사실은 P1-2/P1-3/P1-4 보고서, `docs/PROJECT_CONTEXT.md` §7.2
+(Phase 1 통합 결정, 2026-12-27), `docs/ARCHITECTURE.md` §10, AGENTS.md 안전 규칙의 인용이다 —
+보고서 출처는 문서 끝 §인용 출처 표에 통합한다.
+
+**토큰 설정 (`GITHUB_TOKEN`)**:
+
+- 루트 `.env`의 `GITHUB_TOKEN`에 개인 액세스 토큰(PAT)을 입력한다 — 키 구조는 `.env.example`
+  준수(주석: "Store the token securely; do not commit a real token"), 백엔드 `Settings`는 루트
+  `.env`를 읽는다(`backend/app/core/config.py`의 `github_token` 필드 — "GitHub - secret; never
+  log the value").
+- 읽기 권한 scope를 권장한다: MVP는 GitHub 쓰기 권한을 요청하지 않는다(ARCHITECTURE §10
+  "GitHub 쓰기 권한은 MVP에서 요청하지 않습니다" + AGENTS.md 안전 규칙).
+- `.env`는 gitignore 대상(`.gitignore:6`)이며 커밋하지 않는다 — 실제 토큰은 저장소나 로그에
+  남기지 않는다(§2 항목 1, AGENTS.md 안전 규칙).
+- 토큰 비노출은 커넥터가 보장한다: 토큰 값은 어떤 예외 메시지·로그에도 포함되지 않으며(P1-2 —
+  str/repr/caplog 테스트로 검증), API 응답에도 나타나지 않는다(§7.2 결정 6 — P1-3 응답
+  비노출 테스트로 검증).
+- 빈/공백 토큰 사전 검사: HTTP 호출 전에 "GITHUB_TOKEN is not configured" 메시지로
+  `GitHubAuthError`(P1-2) — API는 이를 401로 매핑한다(§7.2 결정 6).
+
+**동기화 실행** — UI 버튼과 API 호출은 동일한 동기 오케스트레이션(`run_sync`: 저장소 목록
+전체 수집 → 레코드별 upsert → 카운트 집계, P1-3)을 호출한다. 수집 대상은
+`GET https://api.github.com/user/repos`(`per_page=100`, `sort=full_name`, 빈 페이지까지 루프;
+안전 상한 50페이지 = 저장소 최대 5000개, 상한 도달 시 warning 로그 — §7.2 결정 8, P1-2):
+
+- **UI**: 저장소 목록 페이지의 동기화 버튼(아래 "UI 동작" 참조) — 진행 중 disabled
+  ("동기화 중…"), 완료 후 결과 요약 표시.
+- **API** (백엔드 기동 후):
+
+  ```sh
+  curl -X POST http://127.0.0.1:8000/repositories/sync
+  ```
+
+  200 응답은 4카운트 요약(P1-3 계약)이다: `{"fetched": <int>, "created": <int>, "updated":
+  <int>, "unchanged": <int>}` — UI는 이를 `가져옴 N · 신규 N · 업데이트 N · 변경 없음 N`으로
+  표시한다(P1-4). 동일 데이터 재동기화 시 중복 레코드는 생성되지 않는다(created→0,
+  unchanged→N, 행 수 불변 — P1-3). 실행은 동기식이라 요청이 수집 완료까지 차단된다
+  (§7.2 결정 3) — 대량 계정(수천 레포)에서는 long-running일 수 있으나 MVP 단일 계정 규모에선
+  허용 범위이다(P1-3 Risks #3).
+
+**조회 API**:
+
+- `GET /repositories` → 200 `{"items": [...], "count": <int>}` (P1-3 계약; 빈 목록은
+  `{"items": [], "count": 0}` — uvicorn smoke에서 관측, P1-3):
+
+  ```sh
+  curl http://127.0.0.1:8000/repositories
+  ```
+
+- 아이템 필드는 16종이다(`local_path` 제외 — 내부 필드, Phase 2, §7.2 결정 2): `id`,
+  `provider`, `external_id`, `full_name`, `name`, `description`, `visibility`, `html_url`,
+  `clone_url`, `default_branch`, `created_at_remote`, `updated_at_remote`,
+  `last_commit_at_remote`, `last_synced_at`, `created_at`, `updated_at` — 타임스탬프는
+  ISO 8601 문자열이다(§7.2 결정 2).
+- 정렬 관례: `updated_at_remote` DESC, NULLS LAST, 타이브레이크 `full_name` ASC (P1-3).
+- CORS: dev origin(`http://localhost:5173`, `http://127.0.0.1:5173`) 허용, credentials 없음
+  (§7.2 결정 4 + P1-3 구현) — 프론트 호출에 별도 설정이 필요 없다.
+
+**오류 코드** (P1-3 계약 매핑, §7.2 결정 6):
+
+| HTTP | `code` | 설명 |
+|---|---|---|
+| 401 | `AUTH_FAILED` | 토큰 무효·미설정 — 사전 검사 메시지 "GITHUB_TOKEN is not configured" 포함 |
+| 429 | `RATE_LIMITED` | GitHub rate limit — `retry_after`(초 정수 또는 null) |
+| 502 | `GITHUB_UNREACHABLE` | 네트워크·5xx·응답 불가 — 아이템 단위 스키마 위반(pydantic `ValidationError`)도 이 버킷으로 매핑(Coordinator 결정, P1-2 Risks #3 이월) |
+| 500 | (계약 코드 없음) | 매핑 외 upstream 오류(예: 404)는 전파되어 FastAPI 일반 500 — 프론트는 `HTTP_<status>` 폴백으로 degrade(P1-3 Risks #2, P1-4 폴백 관례) |
+
+UI는 code별 안내를 표시한다: 401 → GITHUB_TOKEN 설정 안내(토큰 자체는 다루지 않음), 429 →
+retry_after 초 표시, 502 → 연결 실패 안내(P1-4).
+
+**UI 동작 (저장소 목록 페이지)** (P1-4 — fetch mock 기반 검증; 실백엔드 연동 스모크는
+P1-4 Risks #1의 권장 후속 항목):
+
+- 행 = 체크박스 + `full_name`(새 탭 `html_url` 링크) + visibility 배지(PUBLIC=green /
+  PRIVATE=amber) + `description`(null→"—") + `default_branch` + `updated_at_remote` +
+  `last_synced_at`.
+- 동기화 버튼: 진행 중 disabled("동기화 중…") → 결과 요약
+  `가져옴 N · 신규 N · 업데이트 N · 변경 없음 N`; 실패 시 code별 안내(위 표).
+- 선택: 행 체크박스 → 클라이언트 측 상태만 유지 + "N개 선택됨" 카운트 — **영속화 없음**
+  (localStorage 등 일절 없음; 영속화는 Phase 2부터 — §7.2 결정 5).
+- 4상태: 로딩(skeleton) / 오류(메시지 + "다시 시도" 버튼) / 빈 목록("저장소가 없습니다 —
+  동기화 버튼을 눌러…") / 목록.
+
+**신규 클론 주의 (migration)**: `repositories` 테이블은 migration `28f5a548b0c3`가 생성한다 —
+§2 항목 5의 `alembic upgrade head`(cwd `backend/`, §5 관례)가 `fdd62b51799c -> 28f5a548b0c3`
+("create repositories table", 실 DB 관측 — P1-3)을 적용하며, `alembic current`는
+`28f5a548b0c3 (head)`가 된다. §5의 "baseline은 의도적으로 빈 migration, 첫 도메인 테이블은
+Phase 1에 등장"은 이 migration으로 실현된다.
+
+**실계정 검증 상태 (대기)**: `GITHUB_TOKEN` 미설정 상태로 "실제 계정의 저장소 목록 수집"
+(Phase 1 완료 조건, `docs/DEVELOPMENT_PLAN.md`)은 **미실행**이다 — 사용자 설정 대기 항목으로
+남아 있다(§7.2 결정 7, P1-2 Risks #2, P1-3 Risks #1). 계약면(엔드포인트·페이지네이션
+파라미터·필드 매핑·오류 매핑·재동기화 중복 없음)은 MockTransport/fake 커넥터 기반 테스트로
+전부 검증 완료(P1-2/P1-3) — 토큰 설정 후 실계정 동기화 검증이 별도로 필요하다.
+
 ## 인용 출처
 
 | 출처 | 용도 |
@@ -165,6 +264,9 @@ step 이름 관례는 `'<역할> (command #N: <명령>)'`이다 — Actions UI�
 | `.orca/state/reports/task_765b59034b5e-implementer.md` (P0-5) | SQLite 경로 관례, alembic 관례/baseline, 종료 관례 Risks #1 |
 | `.orca/state/reports/task_1acf9e1a4e25-implementer.md` (P0-6) | §검증 명령 계약(8건 + 참고) |
 | `.orca/state/reports/task_df20fe55a975-implementer.md` (P0-7) | §CI 매핑, 액션 버전 조회, npm/node 로컬 관측값 |
+| `.orca/state/reports/task_05710cd5c1fa-implementer.md` (P1-2) | §8 토큰 사전 검사 메시지, 엔드포인트·페이지네이션 파라미터, 커넥터 토큰 비노출 보장, ValidationError 502 버킷 근거 |
+| `.orca/state/reports/task_f7331252f4f8-implementer.md` (P1-3) | §8 API 계약 shape, 오류 코드 매핑, 정렬 관례, CORS, migration 실행 관측, 동기 실행 Risks |
+| `.orca/state/reports/task_7f6210e9110e-implementer.md` (P1-4) | §8 UI 동작(목록·배지·동기화 버튼·선택·4상태), 동기화 요약 포맷, 선택 영속화 없음 |
 | `.github/workflows/ci.yml` | workflow 원문(job/step 이름, 버전, cache) |
 | `.env.example`, `frontend/.env.example`, `frontend/package.json` | 키 구조, scripts(`dev`/`build`/`lint`/`test`) |
 | `AGENTS.md` | 안전 규칙(토큰 비노출) |
