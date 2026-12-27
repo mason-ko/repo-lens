@@ -5,7 +5,7 @@
 
 - **Project:** RepoLens — Phase 3 구현 (Static Analysis Engine)
 - **Objective:** Phase 3: 파일 트리 스캔·통계·언어 감지·매니페스트/의존성·문서/테스트/CI 탐지·git 이력·분석 한도, Fixture 저장소 5개+ 검증
-- **Current milestone:** M5 진행 중 — Phase 0-4 완료·검증, Phase 5 LLM Adapter 및 Evaluation 진행 중 (P5-1/P5-2/P5-3 완료, P5-4 다음)
+- **Current milestone:** M5 진행 중 — Phase 0-4 완료·검증, Phase 5 LLM Adapter 및 Evaluation 진행 중 (P5-1/P5-2/P5-3/P5-4 완료, P5-5 다음)
 - **Overall status:** IN_PROGRESS
 - **Last updated:** 2026-12-27
 
@@ -14,8 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **Phase 5-3 complete** — Pydantic 출력 스키마 + Evidence ID 참조 검증 (930b244): EvaluationCriterion/EvaluationResult 스키마(criterion/score 0-100 or None/reasoning/evidence_ids/confidence_label/limitations/missing_information), Evidence ID 검증(존재/Repository/AnalysisRun 격리), str↔UUID normalization(worker decision 2), 28 tests(559+4 full suite, baseline 531+4 preserved)
-- **Phase 5 다음**: P5-4 평가 항목별 실행 + 판단 보류 및 제한 사항 처리 + 결과 저장 및 재평가 — DEVELOPMENT_PLAN Phase 5 작업 8-10
+- **Phase 5-4 complete** — 평가 항목별 실행 + 판단 보류 및 제한 사항 처리 (e875439): execute_evaluation(context→messages→LLM→schema→validation), EvaluationExecutionError 래핑, has_deferred_judgement/get_limitations_summary/get_missing_information_summary, PROMPT_VERSION 기록(성공 시만), 15 tests(574+4 full suite, baseline 559+4 preserved)
+- **Phase 5 다음**: P5-5 결과 저장 및 재평가 — DEVELOPMENT_PLAN Phase 5 작업 10(재평가 로직), prompt_version session commit, optionally model_identifier 기록
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
@@ -27,12 +27,13 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- P5-4 스펙 작성·디스패치: 평가 항목별 실행(per-criterion execution) + 판단 보류 및 제한 사항 처리(deferred judgement/limitations) + 결과 저장 및 재평가 — DEVELOPMENT_PLAN :136-138(작업 8-10)
+- P5-5 스펙 작성·디스패치: 결과 저장 및 재평가(reevaluate_repository, prompt_version session commit, optionally model_identifier 기록) — DEVELOPMENT_PLAN :138(작업 10)
 - Phase 4 체크포인트 완료: QA APPROVED + push + PROJECT_CONTEXT §1 갱신(Phase 4 complete) — 오너 보고서(DATA_MODEL fact_key gap + GITHUB_METADATA ruling)는 STATE 이월 기록으로 충분
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: **Phase 5-4 settlement** (e875439) — 평가 항목별 실행 오케스트레이션(execute_evaluation 6단계: context→messages→LLM→schema→validation→prompt_version 기록) + 판단 보류 처리(has_deferred_judgement/get_limitations_summary/get_missing_information_summary) + EvaluationExecutionError 래핑, 15 tests(574+4 full suite, baseline 559+4 preserved), worker 결정 10건 수락(__init__.py export, ValidationError catch, dead import 제거, sorted(set) 결정론적 순서, evaluation 변수명, ChatCompletionResponse import 경로, 예외 tuple 명시, prompt_version 성공 시만 기록, MagicMock spec, 예외 메시지 contract 그대로), 오염 0건. **Scope flags**: rule-2/rule-5 validation 이월, model_identifier 기록 이월
 - 2026-12-27: **Phase 5-3 settlement** (930b244) — Pydantic 출력 스키마(EvaluationCriterion/EvaluationResult) + Evidence ID 참조 검증(존재/Repository/AnalysisRun 격리), str↔UUID normalization(worker decision 2, context.py:161 근거), 28 tests(559+4 full suite, baseline 531+4 preserved), worker 결정 6건 수락(__init__.py export 추가, str↔UUID normalization, English docstrings, extra fields ignored, in-memory fixtures, ruff auto-fixes), 오염 0건
 - 2026-12-27: **Phase 5-2 settlement** (b90f74e) — Context Builder + Prompt Version 관리(build_evaluation_context 5개 블록 + PROMPT_VERSION="eval-v1" + MAX_EVIDENCE_ITEMS=50/MAX_FACTS_PER_CATEGORY=10), 22 tests(531+4 full suite, baseline 509+4 preserved), Option A ruling 적용(미수집 필드 5건 제외: repository language/stars/forks/open_issues, test_frameworks, has_docs/doc_files, first_commit/contributors), worker 결정 15건 수락(5건 Option A 제외 + 10건 design choices within Option A), 오염 0건
 - 2026-12-27: **Phase 5-1 settlement** (2f2b6c7) — LLM Adapter 인프라(OpenAIClient httpx + 예외 계층 LLMAdapterError/TimeoutError/ParseError + 200-char masked snippets + dataclasses ChatMessage/ChatCompletionResponse), 20 tests(509+4 full suite, baseline 489+4 preserved), 보안 규율 준수(API key never logged, snippet masking), worker 결정 7건 수락(config.py 무수정 — 기존 Phase 0-3 설정 보존, API key private, http_client injection, max_tokens None omit, ValueError catch, model fallback, doc-reference discrepancies flag), 오염 0건
