@@ -29,7 +29,11 @@ Phase 4-2 report):
 - ``git`` (``git.recent_commits`` PRESENT) -> one ``GIT_HISTORY`` evidence
   per commit (bounded at ``GIT_RECENT_COMMITS_LIMIT``), fixed observation
   ``"commit <sha8> <date> <subject>"`` (subject cut at
-  ``GIT_SUBJECT_MAX_CHARS``), ``source_path``/``content_hash``/locator None.
+  ``GIT_SUBJECT_MAX_CHARS``), ``source_path``/``content_hash`` None, and a
+  machine-readable ``locator`` recording the commit sha
+  (``{"commit_sha": <40-hex>}`` — the recorded convention the P4-3 validator
+  reads for its ``cat-file -e`` re-check; the collector validates the sha at
+  its collection point, so issuance records it verbatim — P4-4 adjustment).
 - ``structure``/``languages``/``size`` (PRESENT) -> one ``STATIC_ANALYSIS``
   aggregate evidence per fact with a summary observation (counts/totals),
   ``source_path``/``content_hash``/locator None.
@@ -584,6 +588,13 @@ def _issue_git_fact(issuance: _Issuance, fact: FactCandidate) -> None:
             category=fact.category,
             source_type=_GIT_HISTORY_SOURCE,
             observation=observation,
+            # Machine-readable locator for the P4-3 validator's re-check
+            # (recorded convention: ``locator_json["commit_sha"]``, 40-hex).
+            # The collector validates the sha at its collection point, so the
+            # value is recorded verbatim (no re-validation at issuance — P4-4
+            # adjustment). The observation keeps the 8-char human-readable
+            # summary; locator and observation serve different consumers.
+            locator={"commit_sha": sha},
         )
         issued_for_fact += 1
 

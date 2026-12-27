@@ -33,6 +33,7 @@ Synthetic token values only (ARCHITECTURE section 10).
 import dataclasses
 import hashlib
 import logging
+import re
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -63,6 +64,7 @@ from tests.analysis_fixtures import (
     build_empty_repository_fixture,
     build_existence_only_fixture,
     build_python_baseline_fixture,
+    head_sha,
     write_file,
 )
 
@@ -379,6 +381,11 @@ def test_mapping_table_five_source_types(
         git = by_key[("git", "GIT_HISTORY")]
         assert git.observation == ("commit bbbbbbbb 2026-12-27T09:00:00+00:00 init")
         assert git.source_path is None
+        # GIT_HISTORY locator (P4-4 adjustment): the machine-readable commit
+        # sha is recorded under locator_json["commit_sha"] (40-hex, verbatim
+        # from the fact value) for the P4-3 validator's re-check; the
+        # observation keeps the 8-char human-readable summary.
+        assert git.locator_json == {"commit_sha": "b" * 40}
         # STATIC_ANALYSIS aggregates: summary observations.
         assert by_key[("structure", "STATIC_ANALYSIS")].observation == (
             "directories: 3 (empty: 1)"
@@ -777,10 +784,18 @@ def test_git_observation_vocabulary_pinned(
         assert subject == "x" * GIT_SUBJECT_MAX_CHARS  # unmarked cut, bounded
         assert all("BAD" not in row.observation for row in git_rows)
         assert all(
-            row.source_path is None
-            and row.content_hash is None
-            and row.excerpt is None
-            and row.locator_json is None
+            row.source_path is None and row.content_hash is None and row.excerpt is None
+            for row in git_rows
+        )
+        # GIT_HISTORY locator adjustment (P4-4): locator_json records the
+        # machine-readable commit sha (40-hex, verbatim from the fact value)
+        # under "commit_sha" — the key the P4-3 validator reads for its
+        # re-check — while the observation keeps the 8-char summary.
+        assert git_rows[0].locator_json == {"commit_sha": normal["sha"]}
+        assert all(
+            isinstance(row.locator_json, dict)
+            and isinstance(row.locator_json.get("commit_sha"), str)
+            and re.fullmatch(r"[0-9a-f]{40}", row.locator_json["commit_sha"])
             for row in git_rows
         )
 
@@ -1121,6 +1136,17 @@ def test_integration_python_baseline_ground_truth(
     assert all(observation.startswith("commit ") for observation in observations)
     for subject in fixture.commit_subjects:
         assert any(subject in observation for observation in observations)
+    # GIT_HISTORY locator (P4-4 adjustment): locator_json["commit_sha"] is
+    # 40-hex and the observation's 8-char prefix derives from it; the HEAD
+    # commit cross-checks against the fixture's independent ground truth.
+    for row in git_rows:
+        locator = row.locator_json
+        assert isinstance(locator, dict)
+        sha = locator.get("commit_sha")
+        assert isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha)
+        assert row.observation.startswith(f"commit {sha[:8]} ")
+    head = head_sha(fixture.path)
+    assert any(row.locator_json["commit_sha"] == head for row in git_rows)
 
     # Aggregates issue per structure/languages/size fact.
     assert any(
