@@ -36,7 +36,8 @@ class EvaluationCriterion(BaseModel):
     """A single evaluation item produced by the LLM."""
 
     criterion: str = Field(
-        ..., description="Evaluation item name (e.g. 'code_quality', 'documentation')"
+        ...,
+        description="Evaluation item name (e.g. 'technical_depth', 'documentation')",
     )
     score: int | None = Field(
         None,

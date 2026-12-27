@@ -802,7 +802,7 @@ P5-1/P5-2/P5-3/P5-4/P5-5 보고서, `docs/ARCHITECTURE.md` §6(:197-226)·§7(:2
 | 단계 | 모듈 경로 |
 |---|---|
 | Context Builder — `build_evaluation_context` | `backend/app/application/evaluation/context.py:399` |
-| Prompt Version — `PROMPT_VERSION` / `build_evaluation_messages` | `backend/app/application/evaluation/prompts.py:23` / `:57` |
+| Prompt Version — `PROMPT_VERSION` / `build_evaluation_messages` | `backend/app/application/evaluation/prompts.py:35` / `:70` |
 | 크기 한도 — `MAX_EVIDENCE_ITEMS` / `MAX_FACTS_PER_CATEGORY` | `backend/app/application/evaluation/limits.py:21` / `:31` |
 | LLM Adapter — `OpenAIClient.chat_completion` | `backend/app/infrastructure/llm/client.py:77` |
 | 출력 스키마 — `EvaluationCriterion` / `EvaluationResult` | `backend/app/application/evaluation/schemas.py:35` / `:83` |
@@ -828,10 +828,12 @@ P5-2 보고서 worker 결정 1-5). `facts_summary`는 fact category 9종을 6개
 계승된다: UNKNOWN/NOT_APPLICABLE/missing → `None`(부정 사실 제작 금지), ABSENT → 확실한
 부정 사실(§7.4 결정 3).
 
-**Prompt**(P5-2): `PROMPT_VERSION = "eval-v1"` — `AnalysisRun.prompt_version` 컬럼에 기록된다
+**Prompt**(P5-2): `PROMPT_VERSION = "eval-v2"` — `AnalysisRun.prompt_version` 컬럼에 기록된다
 (ARCHITECTURE §7 :227-239 버전 재현성; 버전 컬럼 4종 — `backend/app/domain/analysis/models.py:126-129`,
 `analyzer_version`/`evaluation_schema_version`은 P3-1 영속화가 채우고
 (`analysis_persistence.py:84`), `prompt_version`/`model_identifier`는 P5-4/P5-5가 채운다).
+이력 비고: v1→v2 bump는 P6-2 criterion 어휘 도입이다(system prompt criterion id 지시 +
+context criteria 절 — prompts.py:15-22·:30-34; v1 기록은 free text 컬럼이라 보존, §7).
 프롬프트가 변경되면 상수를 bump하고 재평가는 새 AnalysisRun으로 실행된다(절대 덮어쓰지
 않음 — §7). system prompt는 고정 상수다(`EVALUATION_SYSTEM_PROMPT` — prompts.py:26),
 컨텍스트는 `json.dumps` 직렬화 후 user 메시지 안에서 **데이터**로만 전달된다
@@ -1007,12 +1009,15 @@ None=보류(DATA_MODEL :102 — 0점 아님) + `has_deferred_judgement`(P5-3/P5-
   을 노출하지 않는다). `llm_model` 미설정(기본 `""`)이면 빈 문자열이 기록될 수 있다
   (NULL 아님) — 계약 문자 그대로의 결과이며 Phase 7 트리거가 설정을 보장하면 발생하지
   않는다.
-- **스키마 엄격도·평가 항목 어휘 보류(R1/R2)**: `extra="forbid"`는 현행 유지 — 미지정
-  field는 거부 대신 무시된다(P5-3 worker 결정 4; R1 체크포인트 재검토 예약). rule-2
-  (허용된 평가 항목 어휘) / rule-5(인용 Evidence가 주장과 무관하지 않은지에 대한 최소
-  규칙 검증 — ARCHITECTURE §6 :220/:223) 체크는 부재이다 — P5-4 scope flag(보고서 Risks
-  5), 전용 후속 태스크로 예약된다(R2). `criterion`은 자유 문자열이다(String(64) 관대 —
-  P5-5 worker 결정 7).
+- **스키마 엄격도 보류(R1) — 어휘 체크(rule-2)는 P6-2에서 fulfilled, rule-5는 보류 지속**:
+  `extra="forbid"`는 현행 유지 — 미지정 field는 거부 대신 무시된다(P5-3 worker 결정 4;
+  R1 체크포인트 재검토 예약). rule-2(허용된 평가 항목 어휘 — ARCHITECTURE §6 :220) 체크는
+  P6-2가 fulfilled 했다(`CriterionValidationError` ⊂ `EvidenceValidationError` 프로필 어휘
+  strict 검증 — §13.2), `criterion`은 더 이상 자유 문자열이 아니다(String(64)는 저장 레이어
+  폭 선언일 뿐 — domain/evaluation/profile.py:26-28, 어휘 강제는 app-layer). rule-5(인용
+  Evidence가 주장과 무관하지 않은지에 대한 최소 규칙 검증 — ARCHITECTURE §6 :223)는 여전히
+  부재이다 — criterion↔fact category affinity 매핑이 미정이고(P6-2 Risks), 보류 기록은
+  PROJECT_CONTEXT §7.6 결정 6(:171) owner review 대상이다(§13.9).
 - **R3/R4 스키마 편차 — PROJECT_CONTEXT 기록 대기**: `missing_information_json`은
   DATA_MODEL 미등록 nullable JSON 컬럼이다(R3 — P5-3 검증 산출물을 보존해 Phase 6
   NEEDS_REVIEW 표시에 쓴다, 정보 손실 금지; 승인된 저장 경로는 항상 리스트를 기록한다),
@@ -1025,6 +1030,313 @@ None=보류(DATA_MODEL :102 — 0점 아님) + `has_deferred_judgement`(P5-3/P5-
   기본 off이고 `build_engine`이 설정하지 않는다 — 프로덕션 세션에서 FK 위반이 silently
   통과할 수 있다(테스트는 엔진별 PRAGMA ON으로 거부를 검증 — evaluation_persistence.py:41-46
   docstring). §10/§11과 동일한 한계, 후속 인프라 결정 사항이다.
+
+## 13. Recommendation & Decision (Phase 6)
+
+Phase 6(Recommendation & Decision) 구현 사실·검증 결과 참조이다 — 목표는 "평가를 사용자에게
+유용한 추천과 결정 이력으로 연결합니다"이다(`docs/DEVELOPMENT_PLAN.md` :157). **이 Phase에도
+사용자 도달 가능 진입점은 없다** — 추천·결정은 application 계층 서비스 호출이다
+(`generate_recommendation`/`record_decision`), 신규 API 라우터 0건(`backend/app/main.py:25`
+— health/repositories/evidence 라우터만 등록, Phase 6 변경 0 — `git diff` 관측; `app/api/**`의
+"decision" 언급은 모두 PROJECT_CONTEXT 결정 번호 주석이다). Dashboard·Decision History·명세서
+표시 UI는 Phase 7 이월이다(FR-09 :149·FR-10 :162·FR-11 :168 — ARCHITECTURE §9 UI 구조 :256).
+완료 조건 4건(:169-172) 요약 — :169 "모든 추천에 rationale 및 근거가 존재", :170 "정보 부족
+시 NEEDS_REVIEW", :171 "AI 추천이 사용자 결정을 덮어쓰지 않음", :172 "GitHub 쓰기 작업이
+발생하지 않음"; 항목별 검증 경로는 §13.8에 있다. 전제: §2–§3 부트스트랩, §8–§9 목록·클론,
+§10 분석, §11 Evidence, §12 Evaluation 완료 — 추천은 `save_evaluation_result`가 영속화한
+Evaluation rows를 소비한다(§13.1). 이 절의 모든 사실은 P6-1/P6-2/P6-3/P6-4/P6-5/P6-6
+보고서, `docs/ARCHITECTURE.md` §5(:131-196)·§6(:197-226)·§7(:227-239), `docs/PRD.md`
+FR-05~FR-11(:101-175)·Flow D(:57-61), `docs/DATA_MODEL.md` §2 Recommendation/UserDecision
+(:104-137)·관계 요약(:165-175), AGENTS.md 안전 규칙의 인용이다 — 보고서 출처는 문서 끝
+§인용 출처 표에 통합한다.
+
+### 13.1 개요·파이프라인
+
+Phase 6 한 줄 흐름: Evaluation rows(§12 영속화 산출물) → `derive_recommendation`(순수 정책)
+→ `save_recommendation`(UNIQUE 0..1 영속화) → IMPROVE일 때 `generate_improvement_spec_markdown`
+(Markdown 초안) → 사용자 결정 `record_decision`(append-only, 별도 테이블). 추천은 **LLM
+호출이 없다** — Recommendation Service(ARCHITECTURE §5 :188-191 — "평가 결과와 정책을
+바탕으로 추천을 생성")는 Evaluation Orchestrator의 "불필요한 LLM 호출을 피합니다" 규율(:185)
+을 계승하며(R-P1 — policy.py:21-26), Decision Service(:193-195 — "AI 추천을 덮어쓰지
+않습니다")는 사용자 결정 기록만 한다. 추천은 Evaluation rows(score·confidence·evidence 수)
+위의 결정적 함수이지 저장소 내용 해석이 아니다.
+
+| 단계 | 모듈 경로 |
+|---|---|
+| 추천 정책 — `derive_recommendation` | `backend/app/application/recommendation/policy.py:150` |
+| 추천 영속화 — `save_recommendation` / `get_recommendation` | `backend/app/application/services/recommendation_persistence.py:59` / `:122` |
+| 추천 오케스트레이션 — `generate_recommendation` | `backend/app/application/services/recommendation_orchestration.py:65` |
+| 사용자 결정 — `record_decision` / `get_current_decision` / `list_decision_history` | `backend/app/application/services/decision_persistence.py:83` / `:150` / `:169` |
+| 개선 명세서 — `generate_improvement_spec_markdown` | `backend/app/application/recommendation/spec_markdown.py:149` |
+| 도메인 모델 — `Recommendation` / `UserDecision` | `backend/app/domain/recommendation/models.py:105` / `:135` |
+
+저장 분리는 구조적 약속이다 — Evaluation(§12)·Recommendation·UserDecision은 서로 다른
+테이블(P6-1)이고 서로를 덮어쓰지 않는다(DATA_MODEL 관계 요약 :168-174, 완료 조건 DP :171).
+Phase 6 호출 경로는 application 계층 오케스트레이션 서비스이며 UI 연결은 Phase 7이다.
+
+### 13.2 평가 프로필·컨텍스트·프롬프트 버전
+
+**프로필**(P6-2): `DEFAULT_PROFILE`(`backend/app/domain/evaluation/profile.py:71`)은 10개
+criterion — PRD FR-05 평가 영역 :103-112 순서·철자 그대로다(`CriterionSpec` :40 — stable id
++ PRD 원문 label, `EvaluationProfile` :55, `PROFILE_CRITERION_IDS` :89 frozenset —
+DEFAULT_PROFILE에서 파생되므로 어휘가 갈라질 수 없다). "프로필 기본값"(:15-20)의 의미는
+config 파일·`Settings` 키·프로필 다중성 부재다 — single-user local app에 선택 가능한 프로필의
+demonstrated need가 없다(AGENTS.md). 위치 근거(:22-28): 어휘 상수는 domain 레이어 관례
+(`FACT_CATEGORIES` P3-1, `RECOMMENDED_CATEGORIES` P6-1)를 따라 `domain/evaluation/models.py`
+옆에 있다 — SQLAlchemy 모델이 없고 `Evaluation.criterion` 컬럼은 generous `String(64)` 유지
+(어휘 강제는 app-layer, DATA_MODEL 무수정 — :26-28). Scope note(:30-33): criterion↔fact
+category affinity 매핑은 의도적으로 미정의다(P6-3 rule-5 설계 결정 이월 — PRD 근거 없는
+매핑 발명 금지). 도메인 validator `validate_criterion_id`(:94)는 strip 없는 strict exact
+match다(:99-102 — "the layers have different tolerances by design").
+
+**컨텍스트 criteria 절**(P6-2): `build_evaluation_context` 반환에 `criteria` 키가 추가됐다 —
+`_criteria_section()`(context.py:156 — `{"id","label"}` 행, 프로필 순서; 호출 지점 :455).
+ARCHITECTURE §6 컨텍스트 계약의 "평가 기준 및 출력 스키마"(:207) 항목을 완성한다 — LLM은
+context의 criteria 리스트에서만 criterion id를 고른다(system prompt 지시 — 아래).
+
+**rule-2 strict 검증**(P6-2): `CriterionValidationError`(validation.py:50)는
+`EvidenceValidationError`(:46)의 서브클래스다 — Phase 5 execution 래퍼(`except
+EvidenceValidationError`)가 무수정으로 모든 검증 실패를 계속 잡는다(execution.py 무수정 —
+P6-2 보고서 Risks; 서브클래스 설계 근거 docstring validation.py:51-59).
+`_validate_criterion_vocabulary`(:108)는 strip 후 `PROFILE_CRITERION_IDS` strict exact
+match다(:109-119 docstring — case folding·label matching·near-string tolerance 없음, raise
+:121-124), `validate_evaluation_result`(:127)의 항목 루프에서 rule-2 → rules 3-4 순서로
+호출된다(:154-158 — §6 :219-222 검증 순서; 어휘 위배 1건도 전체 거부 — :135-139).
+래핑 메시지는 기존 "Evidence validation failed: ..." prefix를 쓴다(execution.py 무수정의
+의도된 결과 — prefix는 의미상 부정확하나 `__cause__` 체이닝은 정확, P6-2 보고서 Risks).
+
+**Prompt Version bump**(P6-2): `PROMPT_VERSION` eval-v1 → eval-v2(prompts.py:35) — system
+prompt criterion id 지시(:38 `EVALUATION_SYSTEM_PROMPT`, :43-44) + context criteria 절
+추가(prompts.py:15-22 docstring). §7 bump 규율(:238) 계승: v1 기록은 free text 컬럼이라
+마이그레이션 없이 보존되고(prompts.py:30-34 주석), 재평가는 새 AnalysisRun으로 분리된다.
+`schemas.py` description 예시('code_quality' — P6-2 worker 결정 9 이월)는 P6-7에서 유효한
+프로필 id('technical_depth')로 갱신했다 — 어휘 강제 동작과 무관한 JSON schema 메타데이터
+표시 수정이다.
+
+### 13.3 추천 분류 정책
+
+`derive_recommendation`(policy.py:150)은 순수 함수다 — 빈 evaluations는 `ValueError`
+(:173-174), 반환은 `RecommendationDraft`(:126-127 frozen dataclass)다. 결정적 출력:
+sorted-set union(R-P5 :184-188), 프로필 순서 score 리스트(`_CRITERION_ORDER` :110-112 +
+`_criterion_sort_key` :145-147 — 비프로필 criterion은 알파벳 순으로 뒤), 고정 템플릿. LLM
+`reasoning`은 입력으로 받으되 출력 템플릿에서 사실로 재인용하지 않는다(R-P2 :27-33).
+`grade`는 무시된다(MVP에서 항상 NULL — R4, :33).
+
+**NEEDS_REVIEW 게이트**(R-P3 :34-40 — 순서대로 평가, 최초로 걸린 것이 우선 :237-254):
+① pending 비율 >= 1/3(`_PENDING_RATIO_MIN` :98 — 의미 있는 정보 손실), ② score conflict
+(`_CONFLICT_HIGH_MIN=80` :99 / `_CONFLICT_LOW_MAX=40` :100 / `_CONFLICT_MIN_COUNT=2` :101
+— >= 2개가 >= 80이고 >= 2개가 <= 40, judgement conflict), ③ overall confidence LOW(R-P4).
+게이트 후 tier는 `mean_score` 기준: >= 80 `PIN_CANDIDATE`(`_TIER_PIN_MIN` :95) / >= 60
+`KEEP`(:96) / >= 40 `IMPROVE`(:97) / 그 외 `ARCHIVE_CANDIDATE`(:256-267).
+
+**confidence**(R-P4 :49-61 — FR-07: LLM self-reported label이 단독 근거가 되지 않는다):
+가중 신호 4종(:190-235) — evidence 수(>= 10 → +1, < 3 → -1, 3-9 neutral — `_EVIDENCE_STRONG_AT`
+:102 / `_EVIDENCE_WEAK_BELOW` :103), completeness, label, score; 합계 >= +2 HIGH
+(`_CONFIDENCE_HIGH_MIN` :104) / 합계 <= -1 LOW(`_CONFIDENCE_LOW_MAX` :105) / 그 외 MEDIUM
+(:230-235). 점수(quality)와 confidence는 분리된다(DP 작업 2 :161 — 점수와 신뢰도 분리).
+
+**DELETE_CANDIDATE는 설계적으로 도달 불가**(R-P3 DELETE 조항 :41-48): FR-06의 "복수의
+strong grounds"는 단일 저장소 평가로 성립할 수 없다 — duplication/needlessness는 FR-08
+비교 범위(MVP 밖)다. 이 정책은 DELETE_CANDIDATE를 생성하지 않으며 DELETE_CANDIDATE의
+경로는 사용자 결정(P6-5)이다. policy note는 NEEDS_REVIEW/ARCHIVE_CANDIDATE rationale에
+포함된다(:306-309 + `_DELETE_POLICY_NOTE` :118-123 — "users may still record
+DELETE_CANDIDATE as their own decision"). 방어 가드: summary/rationale이 strip 후 빈 값이면
+`ValueError`(:333-336 — 고정 템플릿으로는 현재 도달 불가). Ruling 상수(:93-105 — "Ruling
+constants ... Coordinator-fixed values" :93-94 주석)는 변경에 Coordinator 승인이 필요하고
+§7.7 체크포인트·owner review 기록 대상이다(:17-19).
+
+### 13.4 추천 저장·오케스트레이션
+
+`save_recommendation`(recommendation_persistence.py:59)은 INSERT-only append 경로다 —
+① duplicate pre-check(:81-87, R-S2.1 — DB 쓰기 전 `get_recommendation`으로 기존 행을 확인
+하고 run id를 인용하는 `ValueError`("silent overwrite is forbidden")를 발생: P6-1의 UNIQUE
+0..1 약속(DATA_MODEL :172)을 서비스 레이어에서 먼저 강제하며, overwrite는 절대 제공하지
+않는다 — 재분석은 새 run을 만든다(ARCHITECTURE §7)), ② grounding enforcement(:89-95,
+R-S2.2 — 빈 `draft.evidence_ids`는 `ValueError`: 완료 조건 DP :169 "모든 추천에 rationale
+및 근거가 존재"의 영속화 수준 강제; P5-3 스키마(evidence_ids >= 1)로 정책 경로는 구조적
+도달 불가이지만 legacy row 방어), ③ defensive re-validation(:97-102, R-S2.3 — 도메인
+validator 2종 + summary/rationale non-empty-after-strip), ④ row assembly(:104-114, R-S2.4
+— draft에서 1:1, single clock `utc_now_naive`), ⑤ commit 1회/call(P3-1 관례 — :116-119).
+Ruling docstring R-S2.1~R-S2.4(:14-38). `get_recommendation`(:122)은 0..1 scalar select다
+(UNIQUE가 최대 1행을 보장 — limit/ordering 불요, :123-125).
+
+`generate_recommendation`(recommendation_orchestration.py:65)은 honest skip 오케스트레이션
+이다 — ① `list_evaluations`로 deterministic order rows(:86-87), ② Evaluation 0행이면
+`None` 반환 + `_REASON_NO_EVALUATIONS="no_evaluations"` warning log(:89-97, R-S4.2 :17-22 —
+P5-5 `no_evidence` 선례; FAILED run은 자연스럽게 이 경로에 놓인다 — 분석 실패는 evaluation
+row를 남기지 않으며 "이 모듈은 자체 status 정책을 발명하지 않는다"), ③ 멱등 재호출 — 기존
+Recommendation을 as-is 반환(:99-103, R-S4.3; no-overwrite invariant는 영속화 레이어 소유),
+④ 순수 정책 호출(:105-106, R-S4.4 — LLM·Settings 없음), ⑤ 저장 실패 시 rollback + 원본
+예외 re-raise(:108-115, R-S4.6 — 새 예외 클래스 없음; caller는 ValueError/IntegrityError
+처리 — pre-check와 commit 사이 race 대비; rollback으로 session 사용 가능 보존, P5-5 선례),
+성공 info log(:117-121). **재평가 훅 없음**(R-S4.7 :34-37): `reevaluate_repository`(P5-5)는
+무수정 — 추천 합성을 재평가 트리거에 조합하는 것은 Phase 7 책임이다(smallest change +
+Phase 5 no-contact 규율). logging 규율(R-S5 :39-41): run id·category·skip reason만 —
+저장소 내용·토큰·authorization header는 절대 로깅하지 않는다.
+
+### 13.5 사용자 결정 서비스
+
+`record_decision`(decision_persistence.py:83)은 append-only다 — 호출마다 새 행을 INSERT하고
+이 모듈에 update/delete 경로는 없다(R-D2.2 :34-38 — DATA_MODEL :137/:183; `created_at`는
+single clock `utc_now_naive`, 변경 시각 저장 — PRD FR-10 :165). 사용자 경로는 6개 category
+전부를 허용한다(R-D2.1 :25-33 — `RECOMMENDED_CATEGORIES` 어휘 전체, DELETE_CANDIDATE 포함;
+R-P3의 도달 불가 규칙은 AI 출력 경로에만 적용되고 DELETE_CANDIDATE의 경로는 사용자 결정
+이다 — 분리 의미: AI는 보수적, 사용자는 최종 권한, DATA_MODEL :126-137·PRD FR-06/FR-10).
+`recommendation_id`는 read-only reference다(R-D1/R-D5 :14-24 — recommendation 행은 절대
+수정하지 않으며 이 모듈은 `user_decisions`만 쓴다; AI 측 모듈에는 `user_decisions` 쓰기
+경로가 없다 — P6-5 grep 관측). rulings: R-D2.3(:39-47 — recommendation_id optional·
+pre-lookup 없음: FK PRAGMA 공백 환경에서 사전 조회는 best-effort에 불과해 FK 선언만 신뢰하고
+강한 pre-check는 후속 인프라 결정으로 기록), R-D2.4(:48-51 — decision_reason nullable:
+스키마는 설계 문서 그대로, 사유 수집은 Phase 7 UI 책임), R-D3(:52-58 — 현재 결정 쿼리
+규칙), R-D4(:59-61 — 이력 목록, FR-09 Decision History screen Phase 7 소비), R-D6(:63-65
+— logging: repository id·final category만).
+
+조회 2종 — `get_current_decision`(:150): "현재 결정 = 가장 최근의 유효한 결정"(DATA_MODEL
+:137)을 `(created_at, id)` **내림차순** 첫 행으로 구현한다(:160-165 stmt — id tie-break로
+결정적, P5-5 `list_evaluations` 선행례의 역순; 이력 없으면 `None`; repository scoping
+mandatory — DATA_MODEL :172-173). `list_decision_history`(:169): 전체 append-only 이력을
+`(created_at, id)` 오름차순으로 반환한다(:179-183 stmt — Decision History screen(FR-09
+:149·FR-10 :162)의 Phase 7 소비 대상).
+
+**분리 보장**(완료 조건 DP :171 "AI 추천이 사용자 결정을 덮어쓰지 않음")은 구조 + 테스트
+양방향이다 — 구조: 이 모듈은 `user_decisions`만 기록하고 recommendation_id는 read-only
+참조(R-D1); AI 측 2개 모듈(`recommendation_persistence`/`recommendation_orchestration`)과
+P6-3 정책에는 `user_decisions` 쓰기 경로가 없다(P6-5 보고서 grep 관측). 테스트 양방향:
+`test_record_decision_does_not_overwrite_recommendation`(test_decision_persistence.py:425
+— 사용자 결정이 recommendation을 덮어쓰지 않음) + `test_ai_recommendation_write_does_not_touch_user_decisions`(:458
+— AI 쓰기가 user_decisions에 영향 없음). FK pre-check 미구현은 R-D2.3이 후속 인프라 결정으로
+기록한다(§13.9 FK 공백 계승).
+
+### 13.6 개선 명세서 Markdown
+
+`generate_improvement_spec_markdown`(spec_markdown.py:149 — keyword-only:
+repository_full_name·recommendation·evaluations)은 순수 문자열 생성기다: 파일 쓰기 없음
+(R-M1 :23-26 — 표시/복사/저장은 Phase 7 UI 책임, Flow D "사용자가 복사" — 파일 쓰기 인프라의
+demonstrated need 없음), DB 없음, LLM 호출 없음(R-M3 :30-36). 결정적(R-M7 :58-61 — 동일
+입력 → 동일 출력; criterion 리스트는 DEFAULT_PROFILE 순서, 비프로필은 알파벳 폴백),
+row-derived 값만 사용(R-M6 :52-57 — LLM `reasoning`은 인용되지 않는다, P6-3 규율 미러;
+boilerplate 금지 문구 외 사실 발명 없음). 모듈 배치는 R-M2(:27-29 — `derive_recommendation`
+옆 user-artifact 생성 레이어).
+
+**가드 3종**: ① IMPROVE-only(:180-185 — 그 외 category는 `ValueError`: Flow D는 "개선 추천
+저장소"만 대상이고, NEEDS_REVIEW 거부는 근거가 충분한 개선 목표만 spec이 선다는 것과
+일관), ② 빈 evaluations `ValueError`(:186-189), ③ 개선 목표 부재(:200-204 — weak·deferred
+모두 없으면 `ValueError("no improvement targets")`; 보류 항목만 있으면 "보류 해소" 중심
+spec). **개선 목표 선별**(R-M4 :37-47): weak = `score is not None and score < 60` — 로컬
+상수 `_IMPROVE_TARGET_BELOW=60`(:104)이 정책 tier `_TIER_KEEP_MIN=60` 하한과 기준을 공유하되
+policy private constant는 import하지 않는다(기준 기원 기록 — :100-103). deferred =
+`score is None`은 개선 목표가 아니라 **정보 격리 항목**이다(별도 리스트; score가 부여되지
+않아 개선 목표가 성립할 수 없고, `missing_information_json` 내용도 그 항목에서 인용). 작업
+범위/금지 사항의 limitations·missing union은 target row(weak+deferred) 범위다(worker 결정 1
+:65-70 — fine row는 작업을 정의하지 않아 제외).
+
+**6개 섹션**은 FR-11 :169-174 heading 그대로다(`lines.append` 지점): 개선 목표(:228 — weak
+goal + 보류 해소 goal), 관련 근거(:245 — weak-row evidence_ids 합집합 + score 리스트; worker
+결정 2 :71-76 — 보류 중심 spec에서는 해당 절을 "없음"으로 명시하고 deferred row의 evidence는
+합집합에 포함하지 않으며, Phase 7 UI가 Evidence Explorer로 보강할 수 있다), 작업 범위(:266),
+금지 사항(:284 — `_PROHIBITION_ITEMS` 4종 고정 boilerplate :122-127: 저장소 스크립트/바이너리
+실행 금지·명시 범위 외부 파일 수정 금지·파괴적 작업(Git 히스토리 재작성/Force push/삭제)
+금지·사용자 승인 전 신규 의존성 추가 금지 — Flow D :61-62 경계 전파), 기대 결과(:295), 완료
+조건(:311). metadata 블록(R-M5 :48-51): 생성 출처/analysis run id/recommendation category/
+overall confidence/generation warning(`_GENERATION_WARNING` :130-133 — "AI 파생 초안 —
+사용자 검토 필요; RepoLens는 코드를 수정하지 않으며, 이 문서는 외부 코딩 Agent에 사용자가
+복사·전달하기 위한 것"). 빈 sub-block은 생략된다(worker 결정 4 :81-85 — 6개 heading은 항상
+존재하고 "없음" placeholder를 발명하지 않는다). **명세서 파일 쓰기는 없다** — 저장·UI는
+Phase 7이다(§13.9).
+
+### 13.7 도메인 모델·마이그레이션
+
+P6-1이 2개 테이블을 확립했다 — `Recommendation`(domain/recommendation/models.py:105)과
+`UserDecision`(:135). `uq_recommendations_analysis_run_id`(:117-122 `__table_args__`
+UniqueConstraint)는 DATA_MODEL :172의 0..1 관계를 schema로 인코딩한다(:13-18 docstring —
+duplicate insert는 IntegrityError이고 save 레이어(P6-4)가 pre-check로 명확한 에러를 발생:
+"silent overwrite is forbidden"; facts unique 관례 P3-1 미러). FK는 bare다(:19-21 —
+`ondelete` 없음: DATA_MODEL :183 "삭제·재분석 시 과거 AnalysisRun과 사용자 결정 이력을
+무조건 제거하지 않습니다" 계승, analysis_runs/repositories FK 선례). CHECK 제약은 없다
+(:23-28 — docstring이 "PROJECT_CONTEXT 7.4 decision 6 (generous schema)"를 인용하는 관례
+체인이다: analysis/models.py:33-34 선례; 허용 값은 app-layer 상수 + fast-fail validator에
+산다 — `RECOMMENDED_CATEGORIES` :61(6종, DATA_MODEL :118-124 정확한 철자) /
+`RECOMMENDATION_CONFIDENCE_LABELS` :75(HIGH/MEDIUM/LOW — Evaluation `confidence_label`과
+동일 값이나 독립 상수, domain 간 import 없음), `validate_recommended_category` :78 /
+`validate_recommendation_confidence` :92). `relationship()`은 없다(:22 — Evidence/
+AnalysisRun 관례, app-layer join). `final_category`는 6값 추천 어휘를 공유한다(:29-31 —
+AI 추천과 사용자 확정 분류는 별도 저장, FR-06). UserDecision은 append-only다(:32-37 —
+unique 제약 없음: 복수 이력 행, "현재 결정"은 app-layer 쿼리 규칙(P6-5)이고 schema가
+강제하지 않으며 `(repository_id)` lookup index가 이력 목록을 담당한다 —
+`ix_user_decisions_repository_id` :147). `created_at`은 single clock `utc_now_naive`다
+(:38-39 — P3-1 cross-domain import 선례).
+
+마이그레이션 `f24cf6cbae63_create_recommendation_tables.py`(revision :16, down_revision
+`023842aaa24a` :17 — 단일 체인 fdd62b51799c(baseline) → 28f5a548b0c3(repositories) →
+2fa00e246106(analysis) → ad7dcf45b38f(evidence) → 023842aaa24a(evaluations) →
+**f24cf6cbae63**(recommendation tables, head)). upgrade docstring(:23-50)이 bare FK
+(:40-42)·no CHECK(:43-47)·round trip(:48-49)을 기록한다; recommendations(:51-68 — UNIQUE
+:64-67), user_decisions(:69-80), index(:81-85), downgrade는 child-first(:88-99).
+Round trip(`upgrade head` → `downgrade -1` → `upgrade head`)과 `alembic check`는 P6-1
+보고서 Verification에 실측 기록되어 있다(§12.3의 P5-5 round trip 관행과 동일 절차).
+DATA_MODEL :183 "무조건 제거 금지"는 서비스 레이어에서도 계승된다 — UserDecision에는
+update/delete 경로가 없고(P6-5), Recommendation에는 overwrite가 없다(P6-4 pre-check).
+
+### 13.8 검증 명령·기준선
+
+**§4 커맨드 계약 유지**: §검증 명령 계약(8건 — P0-6 exit 0 관측)은 Phase 6에서 변경되지
+않았다. 이 문서화 태스크에서 cwd `backend/`로 백엔드 4건(#1-#4)을 재실행해 전부 exit 0을
+관측했다: `pip install -e ".[dev]"` / `ruff check .`(`All checks passed!`) / `ruff format
+--check .`(`123 files already formatted`) / `pytest`.
+
+**pytest 전체(실측)**: `673 passed, 4 skipped, 1 warning in 26.18s`(P6-7 문서화 태스크
+직접 실행 — 기준선 유지 확인; 1 warning은 §12.3 이고 계승 비이다 — Starlette/httpx2
+deprecation). Phase 6 증가 추이(보고서 §Verification 실측 인용): 593+4(P5-6) → 601+4(P6-1
++8) → 611+4(P6-2 +10) → 633+4(P6-3 +22) → 645+4(P6-4 +12) → 656+4(P6-5 +11) → **673+4**
+(P6-6 +17). Phase 6 신규 테스트 파일 7종 합계 **75건**도 동일 실행에서 collect 관측했다
+(`test_recommendation_models` 8 + `test_evaluation_profile` 5 + `test_recommendation_policy`
+22 + `test_recommendation_persistence` 7 + `test_recommendation_orchestration` 5 +
+`test_decision_persistence` 11 + `test_recommendation_spec_markdown` 17 — 합산 일치).
+기존 테스트 파일 순증가는 +5다(P6-2 — `test_evidence_validation` 8→12 rule-2 테스트 +4,
+`test_context_builder` 22→23 criteria 테스트 +1; collect 실측). 프론트엔드 코드는 Phase 6
+전체에서 무변경이다(`frontend/**` git diff 0줄 관측), 스위트 76/76 기준은 P6 보고서들이
+기록했다. P6-7은 문서 전용 태스크다 — 코드 변경은 `schemas.py` description 예시 1건 +
+`recommendation/__init__.py` docstring뿐이고 테스트 기준선은 673+4 그대로다.
+
+**완료 조건 매핑**(`docs/DEVELOPMENT_PLAN.md` Phase 6 완료 조건 :169-172): :169 "모든 추천에
+rationale 및 근거가 존재" = `derive_recommendation`의 non-empty summary/rationale 방어 가드
+(policy.py:333-336) + evidence_ids union(R-P5 :184-188) + `save_recommendation`의 grounding
+enforcement(R-S2.2 — DP :169 강제); :170 "정보 부족 시 NEEDS_REVIEW" = R-P3 게이트 3종
+(:237-254 — pending ratio·conflict·confidence LOW); :171 "AI 추천이 사용자 결정을
+덮어쓰지 않음" = R-D1/R-D5 구조 분리 + 테스트 양방향 2건(test_decision_persistence.py
+:425/:458); :172 "GitHub 쓰기 작업이 발생하지 않음" = Phase 6 모듈에 GitHub client/contact
+0(grep 관측 — 추천·결정 경로에 쓰기 경로 자체가 없음) + MVP 전체 GitHub 쓰기 작업 0
+(AGENTS.md 안전 규칙). 항목별 테스트 증명은 추이의 각 보고서 §Verification에 있다.
+
+### 13.9 한계·보류
+
+- **rule-5 두 번째 보류(owner review)**: 인용 Evidence가 주장과 무관하지 않은지에 대한 최소
+  규칙 검증(ARCHITECTURE §6 :223)은 여전히 부재이다 — P6-2가 rule-2(:220)를 fulfilled 했지만
+  rule-5는 1차 보류(P5-4 R2 scope flag)에 이어 2차 보류다(P6-2 보고서 Risks). criterion↔fact
+  category affinity 매핑이 미정이라 rule-5 구현 시 결정해야 한다(P6-2 Risks — PRD 근거 없는
+  매핑 발명 금지; profile.py:30-33 Scope note). 보류 기록은 PROJECT_CONTEXT §7.6 결정 6(:171)
+  에 owner review용으로 있고, rule-2 fulfillment로 그 기록은 부분 stale이다 — 갱신은
+  Coordinator 체크포인트 작업이며 §7.7은 아직 존재하지 않는다(PROJECT_CONTEXT.md 관측).
+- **FK PRAGMA 공백 계승**(§12.4): 프로덕션 SQLite `PRAGMA foreign_keys`는 기본 off이고
+  `build_engine`이 설정하지 않는다 — Recommendation/UserDecision 경로도 동일하게 FK 위반이
+  silently 통과할 수 있다(R-D2.3이 pre-lookup 미구현을 후속 인프라 결정으로 기록). §10/§11/
+  §12와 동일한 한계다.
+- **개선 명세서 파일 쓰기·UI는 Phase 7**: 생성기는 순수 문자열 출력이다(R-M1 :23-26) —
+  명세서 파일 저장·복사·표시는 FR-11/Flow D(:57-61)의 Phase 7 UI 연결이다(§13.6).
+- **weak-row Evidence enrichment는 Phase 7**: 관련 근거 절은 weak-row 합집합만 인용한다
+  (worker 결정 2 :71-76) — 보류 row의 evidence는 의도적으로 제외되며, Phase 7 UI가 Evidence
+  Explorer로 보강할 수 있다.
+- **Decision History UI는 Phase 7**: `list_decision_history`(decision_persistence.py:169)는
+  기능 완비이나 Decision History screen(FR-09 :149·FR-10 :162)의 UI 표시는 Phase 7 연결이다
+  (R-D4 :59-61 — "Phase 7 consumption").
+- **공백 감싼 criterion의 persist 형상**(P6-2 보고서 Risks): rule-2는 strip 후 어휘 매칭으로
+  통과시키지만 저장 경로는 원본(공백 포함)을 기록한다 — 정규화(strip)는 후속 작업 후보다
+  (범위 밖). 도메인 validator는 strict하므로 저장 경로 fast-fail 적용 시에는 정규화가
+  선행되어야 한다.
+- **R-P3/R-P4 ruling 상수 owner review**: tier·confidence·evidence 상수(policy.py:93-105 —
+  "Coordinator-fixed values" :93-94 주석)와 DELETE_CANDIDATE unreachable ruling(R-P3
+  :41-48)은 §7.7 체크포인트·owner review 기록 대상이다(:17-19) — 코드는 무수정이고 기록은
+  Coordinator 작업이다.
 
 ## 인용 출처
 
@@ -1058,6 +1370,12 @@ None=보류(DATA_MODEL :102 — 0점 아님) + `has_deferred_judgement`(P5-3/P5-
 | `.orca/state/reports/task_5625352afbe7-implementer.md` (P5-3, commit `930b244`) | §12.1 출력 스키마(score None=보류·confidence 3종·evidence_ids ≥1)·Evidence-ID 3중 검증·str↔UUID normalization(worker 결정 2), §12.4 R1 extra="forbid" 보류(decision 4) |
 | `.orca/state/reports/task_b7580383b538-implementer.md` (P5-4, commit `e875439`) | §12.1 execute_evaluation 6단계·EvaluationExecutionError 래핑 3종·prompt_version 성공 시만 기록(worker 결정 8)·보류 헬퍼 3종, §12.4 R2(rule-2/5) scope flag(Risks 5) |
 | `.orca/state/reports/task_ccaf31f7cf70-implementer.md` (P5-5, commit `0f39285`) | §12.1 Evaluation 모델(R3/R4 편차)·영속화 관행·reevaluate_repository append-only 조립·실패 규약, §12.3 마이그레이션 round trip 관행(Verification 표), §12.4 한계(model_identifier·monkeypatch seam·5-repo 조건·FK 공백) |
+| `.orca/state/reports/task_61969722c5be-implementer.md` (P6-1, commit `f759805`) | §13.7 Recommendation/UserDecision 도메인 모델 2테이블(어휘 상수 2종·validator 2종, bare FK·no CHECK — 7.4 결정 6 관대 스키마 관례, single clock), migration `f24cf6cbae63`(round trip·check 실측, 단일 체인 head) |
+| `.orca/state/reports/task_7798a401c284-implementer.md` (P6-2, commit `54c713f`) | §13.2 DEFAULT_PROFILE 10 criterion 고정(PRD FR-05 원문 철자 — 도메인 프로필 모듈 신설), context criteria 절(§6 :207 계약 완성), rule-2 체크(:220 — R2 fulfilled), eval-v2 bump |
+| `.orca/state/reports/task_5c5ad95e5e81-implementer.md` (P6-3, commit `1994f7e`) | §13.3 derive_recommendation 순수 정책 엔진(작업 1-3 :160-162 — R-P1 추가 LLM 없음, 완료 조건 :169/:170 정책 수준 충족), tier·gate·confidence ruling 상수 |
+| `.orca/state/reports/task_3ee7a223d010-implementer.md` (P6-4, commit `baae728`) | §13.4 save_recommendation(:169 영속 수준 강제·중복 pre-check) + generate_recommendation(honest skip·멱등·rollback re-raise — R-S1~R-S6, 재평가 훅 없음 R-S4.7) |
+| `.orca/state/reports/task_191a66484fe1-implementer.md` (P6-5, commit `c8ad6fb`) | §13.5 record_decision append-only + 조회 2종(작업 4-5 :163-164, 완료 조건 :171 분리 저장 계층 구현 — R-D1~R-D6, R-D2.3 FK 위임 기록) |
+| `.orca/state/reports/task_ddb564011e1c-implementer.md` (P6-6, commit `b082027`) | §13.6 generate_improvement_spec_markdown 순수 생성기(작업 7 :166 + PRD :198 item 9 — R-M1~R-M7, worker 결정 5건) |
 | `backend/app/core/config.py` :34-39 | §12.2 LLM 설정 키 5종 기본값 실측(llm_base_url/llm_api_key/llm_model/llm_timeout_seconds/llm_enabled) — Phase 0-3(`72c9c07`)부터 존재, P5-1 무수정 보존 |
 | `docs/DEVELOPMENT_PLAN.md` Phase 5(:129-152) | §12 목표(:132)·작업 10건(:134-144)·완료 조건 6건(:147-152) — §12.3 완료 조건 매핑 |
 | `.github/workflows/ci.yml` | workflow 원문(job/step 이름, 버전, cache) |
