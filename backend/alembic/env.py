@@ -4,6 +4,8 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from app.core.config import Settings
+from app.domain.repositories.models import Repository  # noqa: F401
+from app.infrastructure.database.base import Base
 from app.infrastructure.database.session import resolve_database_url
 
 # this is the Alembic Config object, which provides
@@ -24,13 +26,11 @@ config.set_main_option(
     resolve_database_url(Settings().database_url),
 )
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
-# Domain model metadata (docs/DATA_MODEL.md) is wired here in Phase 1 onward,
-# when the first declarative Base exists; the Phase 0-5 baseline is empty.
-target_metadata = None
+# Domain model metadata wired in Phase 1-1 (docs/DATA_MODEL.md): the
+# DeclarativeBase lives in app.infrastructure.database.base, and importing
+# app.domain.repositories.models above registers the Repository table on
+# Base.metadata (the noqa silences F401 for that registration-only import).
+target_metadata = Base.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
