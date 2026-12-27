@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P5-7 ( upcoming — 디스패치 직전)
-- **Dispatch ID (runtime hint, machine-local):** TBD
-- **Title:** Phase 5-7: QA 게이트 — 전 스택 검증 + 안전 감사 + 평가 규율 확인
-- **Role:** QA
-- **Status:** SPEC_WRITING — P5-6 완료 (b6572ec), QA 스펙 작성 완료 (`.orca/tmp/spec-p5-7-qa.md`), 디스패치 직전
-- **Acceptance criteria:** 커맨드 계약 8건 exit 0(backend 593+4 / frontend 76 기대), 안전 감사 위반 0, 평가/Evidence 규율 위반 0, 완료 조건 :147-152 검증 경로 확인(:147/:151 오너 대기 정직성), §12 사실 스팟체크, 오염 0건, verdict 판정
-- **Relevant context:** P5-1~P5-6 완료 (593+4 기준선). P3-6(task_7cd339250e5c)/P4-6(e3a903c) QA 선례 미러. 체크포인트는 QA 통과 후
-- **Report:** `.orca/state/reports/` — qa 보고서 예정
+- **Task ID (runtime hint, machine-local):** 없음 — Phase 5 완료, Phase 6 킥오프 준비 중
+- **Dispatch ID (runtime hint, machine-local):** 없음 (P5-7 QA ctx_6c7709610465 릴리스 완료)
+- **Title:** Phase 5 완료 — 체크포인트 진행 중 (PROJECT_CONTEXT §7.6 + §1 갱신, push + CI 관측 대기)
+- **Role:** Coordinator
+- **Status:** CHECKPOINT — P5-7 QA APPROVED(f3ec7c0, blocking 0). §7.6 결정 14건 기록 완료. 다음: push → CI 관측 → Phase 6 DEVELOPMENT_PLAN :154-173 Wave 설계 + 신규 run 생성
+- **Acceptance criteria:** Phase 5 체크포인트 — push(2f2b6c7..HEAD) + CI green 관측 + 오너 보고서 전달
+- **Relevant context:** 전 스택 593+4/76/76 기준선. Phase 6 후보 이월: R2 rule-2/5 검증, httpx2, FK PRAGMA, _utf8_executor, read_failed, other_extensions, script.py.mako, jsdom/testing-library
+- **Report:** Phase 5 전체 보고서 `.orca/state/reports/`(P5-1~P5-7 7건) 커밋 완료
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
