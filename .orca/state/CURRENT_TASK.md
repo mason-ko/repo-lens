@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P7-3 (in progress)
-- **Dispatch ID (runtime hint, machine-local):** ctx_2c050cb1f0d5
-- **Title:** Phase 7-3: API decision/reevaluation trigger/settings 엔드포인트
+- **Task ID (runtime hint, machine-local):** P7-4 (in progress)
+- **Dispatch ID (runtime hint, machine-local):** ctx_40f31d1df3fa
+- **Title:** Phase 7-4: frontend 셸 + 상태 컴포넌트 + API 클라이언트 확장 + Settings 화면
 - **Role:** implementer
-- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p7-3-api-decision.md`)
-- **Acceptance criteria:** routes/schemas 3 라우터(decision 3엔드포인트 422 fixed·정직 null·ASC / reevaluation 트리거 R5 수렴 게이트 409+오류 매핑 404·502 fixed / settings 비시크릿 4필드) + 테스트 ~16-20건; 커맨드 계약 exit 0 (기준선 709+4)
-- **Relevant context:** P7-1/P7-2 관행 계승(opaque 404/envelope/정직 null/Literal mirror/contract docstring), 서비스 계층 존재(decision_persistence P6-5/reevaluate_repository P5-5/generate_recommendation 멱등 P6-4), llm_client는 라우트 주입(프로덕션 최초 생성 지점 — llm/client.py 생성자 실측 미러), 시크릿 노출 없음(settings 4필드, api_key 제외)
-- **Report:** `.orca/state/reports/task_7da2992a971b-implementer.md` 예정 (contract 전문 = P7-4 이관용)
+- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p7-4-frontend-shell.md`)
+- **Acceptance criteria:** frontend 커맨드 계약 4종 exit 0 (npm ci/lint/test/build — baseline 76/76 + 신규 ~16-20건); http.ts 추출 + string-detail 확장 (기존 테스트 green 유지); 클라이언트 모듈 5종 contract-pinned; 라우트 테이블 7+catch-all; Settings 화면 4필드+gating 가이던스
+- **Relevant context:** DOM 없음 관행 유지 (renderToStaticMarkup + QueryObserver factory — testing-library/jsdom 불도입), 백엔드 무접촉 (731+4 불변), 신규 의존성 불요 (react-router 8.5.5/react-query 5.108.9 설치됨), contract 출처 = 백엔드 라우터 docstring 5종
+- **Report:** `.orca/state/reports/task_11d084d57f94-implementer.md` 예정 (라우트 테이블 최종 형태 + http 추출 증명 필수)
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
