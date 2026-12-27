@@ -15,7 +15,7 @@
 
 ## Active work
 - **P6-1 settlement 완료** (f759805) — Recommendation/UserDecision 도메인 모델 + 마이그레이션 f24cf6cbae63: Coordinator 독립 검증 pytest 601+4 정확 일치, ruff 클린, round trip(upgrade→downgrade -1→upgrade→check) 전 exit 0 재검증, 오염 0건(6파일+대조), 코드 리뷰 관례 준수 확인, worker decision 5건 수락(validator `-> str` 시그니처 — spec 준수, 상위 호환, docstring 기록)
-- **Phase 6 다음**: P6-2 평가 프로필 기본값 구성(작업 6) 스펙 — 평가 항목 어휘 출처 확인 후 Wave 2 디스패치. R2 rule-2 어휘 선행 조건
+- **P6-2 디스패치 완료** (ctx_4f836fc0a872, task_7798a401c284): 평가 프로필 기본값 — 어휘 출처 확정(PRD FR-05 :104-114 평가 영역 10개가 canonical — 문서 내 별개 목록 없음), spec-p6-2-profile.md: 프로필 모듈(domain/evaluation/profile.py, 10 id+한글 label) + 컨텍스트 criteria 섹션(§6 :207 계약 완성) + PROMPT_VERSION eval-v1→v2(§7 bump 규율) + rule-2 strict 검증(R2 fulfill) + Phase 5 테스트 갱신 허용. affinity 매핑/rule-5는 P6-3 이연
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
@@ -29,7 +29,7 @@
 
 ## Next action
 - Phase 5 체크포인트 **완료** — push(f27c83e..9bd16aa) + CI run 52104222085 green 관측·기록(8b0350b)
-- **P6-2 디스패치 준비**: 평가 프로필 기본값 구성 스펙 작성 — 평가 항목 어휘의 문서 출처 확인(DATA_MODEL/PRD/ARCHITECTURE grep) 후 최소 합리적 기본값 결정(규칙 7:Convention 부재 시 smallest reasonable choice + 기록), R2 rule-2 검증 연동 판단
+- **P6-2 워커 대기 중** — worker_done 시 settlement cycle (독립 pytest + rule-2 동작 스팟체크 + 오염 스캔 + Phase 5 테스트 갱신 폭 검토 + ruling adjudication) → P6-3 추천 분류 정책 스펙 (FR-06/07 + 점수/신뢰도 분리 + 삭제 보수적 정책 + NEEDS_REVIEW)
 - Phase 6 Wave 설계 완료: P6-1(도메인) → P6-2(평가 프로필 — R2 rule-2 어휘 선행) → P6-3(추천 정책 FR-06/07) → P6-4(추천 저장/오케스트레이션 :157) → P6-5(결정 서비스 :160) → P6-6(개선 명세서 MD FR-11) → P6-7(문서 §13) → P6-8(QA). 이월 반영: rule-5 최소 관련성 검증은 P6-3/P6-4 신규 코드에 적용 판단, model_identifier ""는 Phase 7 유지. 잔여 계승: httpx2 재평가, 프로덕션 FK PRAGMA, _utf8_executor 정리, read_failed 가시성, other_extensions 미영속화, script.py.mako, jsdom/testing-library
 - 오너 보고서 체크포인트 전달 항목: (1) 완료 조건 :147/:151 — 로컬 LLM 엔드포인트 필요(GITHUB_TOKEN과 동일 등급 오너 대기) (2) §7.3 DATA_MODEL gap(clone-job/error) + fact_key 수준 조인 정밀도 (3) GITHUB_METADATA category ruling (4) R3 missing_information_json 편차 + R2 rule-2/5 보류 검토 요청
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
