@@ -252,6 +252,152 @@ Phase 1에 등장"은 이 migration으로 실현된다.
 파라미터·필드 매핑·오류 매핑·재동기화 중복 없음)은 MockTransport/fake 커넥터 기반 테스트로
 전부 검증 완료(P1-2/P1-3) — 토큰 설정 후 실계정 동기화 검증이 별도로 필요하다.
 
+## 9. 로컬 저장소 매니저 (Phase 2)
+
+Phase 2(Local Repository Manager) 기능의 로컬 사용·검증 안내이다. 전제: §2–§3 부트스트랩
+완료 — 백엔드 `http://127.0.0.1:8000`(§2 항목 6), 프론트 dev 서버 `http://localhost:5173/`
+(§3 항목 3), 그리고 §8 동기화로 저장소 목록이 수집되어 있어야 한다(요청 id가 목록에 없으면
+항목별 `NOT_FOUND` — §7.3 오류 enum). 이 절의 모든 사실은 P2-1/P2-2/P2-3 보고서,
+`docs/PROJECT_CONTEXT.md` §7.3 (Phase 2 통합 결정, 2026-12-27), `docs/ARCHITECTURE.md` §5
+"단계별 책임"(Local Repository Manager — "사용자가 선택한 저장소만 관리 Workspace에 Clone
+또는 업데이트합니다. 경로 검증, 중복 Clone 방지, 실패 복구를 담당합니다"), AGENTS.md 안전
+규칙의 인용이다 — 보고서 출처는 문서 끝 §인용 출처 표에 통합한다.
+
+**개요**: 선택한 저장소만 전용 Workspace에 clone하거나 업데이트한다(DEVELOPMENT_PLAN
+Phase 2 목표 "선택된 저장소만 전용 Workspace에 Clone 또는 업데이트합니다" — ARCHITECTURE
+§5 "단계별 책임"과 동일 책임). 실행 모델은 동기식 배치 요청 범위다
+(§7.3 결정 1 — §7.2 결정 3과 동일한 선례; ARCHITECTURE §8의 작업 상태 machinery
+(PENDING/RUNNING/SUCCEEDED)는 Phase 3 분석 파이프라인으로 이연되며, Phase 2의 "진행 상태 및
+오류 저장"(작업 5)은 `local_path` 영속화(성공 상태) + 응답의 항목별 오류 분류로 충족한다 —
+§7.3 결정 1).
+
+**Workspace 레이아웃**: 클론 산출물은 `workspace/<owner>/<name>`에 생긴다 — GitHub 구조를
+미러하고 owner 간 충돌을 피한다(§7.3 결정 2). `workspace/`는 gitignore 대상(`.gitignore:41`)이고
+루트 설정 기본값은 `REPOSITORY_WORKSPACE=./workspace`이다(`.env.example:8`). 디렉토리
+생성은 클론 서비스 owns한다 — clone 시 `workspace/<owner>`까지 서비스가 만들고
+(`repository_clone.py:285`), 저장소 디렉토리 자체는 `git clone`이 생성한다(paths.py —
+"Directory creation and clone orchestration are P2-3 scope"). 상대 경로(`./workspace`)는
+저장소 루트 기준으로 해석된다(P2-3 보고서 D5 — SQLite URL 해석과 동일 관례, 프로세스 cwd
+무관). 성공 시 `local_path`는 워크스페이스 상대 POSIX `owner/name`로 저장된다(§7.3 결정 6 —
+기계 간 이식 가능, 사용 시마다 재검증).
+
+**클론 엔드포인트** (`POST /repositories/clone`):
+
+- body: `{"repository_ids": ["<uuid>", ...]}` — 요청당 1–100개 id. 빈 배열·100 초과·잘못된
+  uuid는 pydantic `CloneRequest`(`min_length=1`/`max_length=100`)로 422다
+  (`schemas/repositories.py:122-134`).
+- 200 응답: `{"results": [...], "succeeded": <int>, "failed": <int>}` — 항목별
+  `repository_id`/`status`(`SUCCEEDED`|`FAILED`)/`operation`(`clone`|`update`)/
+  `local_path`(string|null)/`error`(null|`{code, message, retryable}`)
+  (`schemas/repositories.py:21-34` 계약 docstring).
+- **부분 실패는 200 시맨틱**이다: 항목 실패가 요청 전체를 실패시키지 않고 실패 항목은
+  per-item `FAILED`로 응답에 실린다. 알 수 없는 id는 항목별 `NOT_FOUND`(요청 수준 404
+  없음 — §7.3 오류 enum). `local_path`는 성공 시에만 설정되고 실패 항목은 항상 null이다.
+- 실행은 동기식이라 요청이 배칭 완료까지 차단된다(§8 동기화 실행과 동일 유의 — §7.3
+  결정 1). curl 예시:
+
+  ```sh
+  curl -X POST http://127.0.0.1:8000/repositories/clone -H "content-type: application/json" -d '{"repository_ids": ["<uuid>"]}'
+  ```
+
+**clone vs update 분기** (§7.3 결정 5): `local_path`가 non-null이고 대상 디렉토리가 존재하면
+update(`git fetch --prune origin` → `git merge --ff-only origin/<default_branch>`, 둘 다
+`FETCH_TIMEOUT_SECONDS`), 그 외에는 clone(`git clone <구성 URL> <target>` —
+`CLONE_TIMEOUT_SECONDS`)이다(`repository_clone.py:284-311`). `local_path`는 "이전에 클론함"
+플래그이고 디렉토리는 현재 `full_name` 세그먼트에서 파생된다(P2-3 보고서 D6 — GitHub
+rename 시 다음 update가 새 `owner/name` 디렉토리로 라우팅된다). 중복 클론 방지의 두 번째
+방어선은 git 자체의 기존 디렉토리 거부(`DIRECTORY_NOT_EMPTY`)이다(§7.3 결정 5).
+
+**오류 코드** (항목별 `error.code` — 10종 enum + retryable, §7.3 오류 enum + 결정 8 미러):
+
+| `code` | retryable | 발생 |
+|---|---|---|
+| `NOT_FOUND` | false | 알 수 없는 id — 항목별 실패(요청 수준 404 없음) |
+| `AUTH_FAILED` | true | PRIVATE + 토큰 공백 사전 검사("GITHUB_TOKEN is not configured") 또는 git 인증 실패(403/access denied 계열) |
+| `GIT_NOT_FOUND` | false | git 실행파일 없음 — `GitNotFoundError` 매핑 |
+| `TIMEOUT` | true | timeout kill — clone 300s / fetch·merge 120s |
+| `NETWORK` | true | DNS·연결·전송 실패(stderr whitelist) |
+| `PATH_CONFLICT` | false | 해석 realpath가 workspace 루트 이탈(`WorkspacePathError` 매핑) |
+| `DIRECTORY_NOT_EMPTY` | false | 클론 대상이 기존 비어 있지 않은 디렉토리(§7.3 결정 5 두 번째 방어선) |
+| `MERGE_DIVERGED` | false | update merge가 fast-forward 불가(분기 이력) |
+| `INVALID_NAME` | false | 세그먼트/`default_branch` 검증 실패 |
+| `UNKNOWN` | false | whitelist 외 stderr 또는 예상 외 예외(로그 + rollback 후 항목별 보고) |
+
+retryable: `NETWORK`/`TIMEOUT`/`AUTH_FAILED`가 true이고 나머지 코드는 false다(§7.3 결정 8 —
+토큰 미설정 사전 검사 변형도 `AUTH_FAILED`로 retryable true, P2-3 보고서 D3). 분류 방식:
+git stderr whitelist 패턴을 **대소문자 무시**로 매칭하고, 검사 순서는
+DIRECTORY_NOT_EMPTY → AUTH_FAILED → NETWORK → MERGE_DIVERGED, 미매칭은 `UNKNOWN`이다
+(`repository_clone.py:161-166`). AUTH_FAILED를 NETWORK보다 먼저 검사하는 근거: git이 HTTP
+403을 "unable to access ... returned error: 403"로 감싸므로 NETWORK-first 순서는 고정된
+403/access denied 패턴을 삼킨다(P2-3 보고서 D2). 실패 message는 스크러빙된 stderr의 첫 줄
+요약(200자 cap + "...") 또는 코드별 고정 메시지다 — 원문 전체 에코 없음, 토큰 없음
+(P2-3 보고서 D4).
+
+**인증 태세** (§7.3 결정 4 + runner.py): PRIVATE 저장소만 토큰을 쓰고, 토큰은
+서브프로세스 환경변수로만 주입된다 — `GIT_CONFIG_COUNT=1`/`GIT_CONFIG_KEY_0=http.extraheader`/
+`GIT_CONFIG_VALUE_0=Authorization: Bearer <token>`(runner.py `_build_env` — 토큰이 요청된
+경우에만 설정). argv(프로세스 목록에 노출)·`.git/config`·로그에 절대 남기지 않으며
+(`GIT_TERMINAL_PROMPT=0`은 항상 설정 — credential prompt 없이 fail-fast), git 출력은
+반환·로깅 전에 스크러빙(토큰 값 → `***`) 후 64KiB truncation된다(runner.py — 스크러빙이
+truncation보다 먼저 수행돼야 경계 걸침 토큰이 완전 치환된다). 토큰이 비어/공백이면
+subprocess 없는 항목별 `AUTH_FAILED` 사전 검사다("GITHUB_TOKEN is not configured" —
+`repository_clone.py:381-390`, P1-2 커넥터 관행 미러). PUBLIC은 익명이다 — 토큰이 설정되어
+있어도 `token=None`(P2-3 보고서 acceptance). PRIVATE 클론에는 §8의 `GITHUB_TOKEN` 설정이
+필요하다.
+
+**경로 안전** (§7.3 결정 2/3 + paths.py): 세그먼트(`owner`/`name`, git 인자로 쓰이는
+`default_branch`)는 `^[A-Za-z0-9._-]+$`를 통과해야 한다 — 빈값·`.`/`..` 거부, 셸 메타문자·
+슬래시·NUL·제어문자·비ASCII는 문자집합 하나로 거부된다. 매치는 `fullmatch`다(Python `$`는
+trailing newline 직전에도 매치되어 `"repo\n"`이 통과하기 때문 — P2-1 보고서 결정 #2,
+paths.py:23-28 주석). `resolve_repo_path`는 symlink까지 추적한 realpath(`Path.resolve`)가
+workspace 루트 포함 관계에 있는지 검사한다(traversal·symlink escape 방어 —
+ARCHITECTURE §10, paths.py:88-94). clone URL은 검증된 세그먼트에서만 구성한다
+(`https://github.com/<owner>/<name>.git`, paths.py:97-109) — API가 제공한 `clone_url`은
+git에 넘기지 않는다(미신뢰 입력 방어, §7.3 결정 3).
+
+**timeout** (§7.3 결정 7): clone 300초 / fetch·merge 120초 — 모듈 상수다
+(`CLONE_TIMEOUT_SECONDS`/`FETCH_TIMEOUT_SECONDS`, runner.py:41-42 — 설정 키 미추가).
+timeout 도달 시 프로세스가 kill되고 항목별 retryable `TIMEOUT`가 반환된다(`timed_out=True`,
+`exit_code=None` — runner.py:146-155).
+
+**UI 동작 (저장소 목록 페이지)** (P2-2 보고서):
+
+- 클론 버튼: 선택이 비어 있으면 비활성; 진행 중 "클론 중…" 라벨 + disabled(§8 동기화 버튼
+  관례 미러).
+- 행 상태: 클론 성공 행은 "클론됨" 배지 + `local_path` 표시; 실패 행은 message +
+  `retryable`일 때 "재시도 가능" 배지; 클론 이력 없는 행은 "—" 표시.
+- 실패 재시도: "실패 재시도" 버튼은 실패한 id만 다시 clone 호출한다(§7.3 결정 8 —
+  멱등 엔드포인트 재호출, 자동 재시도 큐 없음).
+- 라운드 요약: `클론 성공 N · 실패 N`; 요청 수준 실패는 "다시 시도"(P1-4 패턴).
+- 클론 상태는 페이지 수명주기 클라이언트 상태다 — 영속화 없음(localStorage 등 일절
+  없음; §7.3 결정 9, §7.2 결정 5의 refinement). `GET /repositories` 계약(필드 16종)은
+  불변이며 클론 후 목록 쿼리를 invalidation하지 않는다(§7.3 결정 11).
+
+**엣지 케이스** (P2-3 보고서 acceptance — 고정 계약, 실 git 통합 테스트로 검증):
+`default_branch`가 null/empty면 update는 merge를 생략하고 fetch-only로 `SUCCEEDED`다;
+빈 저장소 clone도 `SUCCEEDED`다; 분기 이력으로 `merge --ff-only`가 실패하면
+`MERGE_DIVERGED`다.
+
+**테스트 전략** (P2-1/P2-2/P2-3 보고서): fake-runner 주입 단위 테스트 —
+`backend/tests/test_git_runner.py`(executor callable 주입), `test_workspace_paths.py`
+(parametrized 73케이스), `test_repository_clone_service.py`(runner 파라미터 주입;
+사전 검사의 0-subprocess assertion 포함) + 실 git 로컬 픽스처 통합 — `tmp_path` 합성
+저장소로 clone→fetch→ff-only merge roundtrip·중복 클론 방지·빈 저장소·분기 merge
+(네트워크 0·토큰 0; 실 git 통합이 잡아낸 spawn 버그 수정 사례 — P2-1 보고서) + API 레이어
+`TestClient` — `backend/tests/test_repositories_api.py`(계약 shape·422·부분 실패 200·
+사전 검사) + 프론트 단위 테스트(P2-2 보고서 Files 5파일). symlink escape 테스트는 이 OS에서
+skip이다(WinError 1314 실측 — 스펙 허용 경로, P2-1 보고서).
+
+**알 수 있는 한계** (P2-1/P2-3 보고서 Risks 인용):
+
+- **실 GitHub clone/update 미실행**: 태스크가 네트워크를 금지해 통합 테스트는 로컬 합성
+  픽스처만 사용한다 — 실계정 검증은 `GITHUB_TOKEN` 설정 후 사용자 측 항목이다(§8
+  "실계정 검증 상태"와 동일한 대기 구조, P2-3 Risks).
+- **동시성 잠금 없음**: 동시 중복 요청은 MVP 규모에서 허용되며 git의 기존 디렉토리 거부가
+  두 번째 방어선이다(§7.3 이월 — P2-3 Risks).
+- **stderr whitelist 분류의 오탐 가능**: exotic 조합(예: 저장소 이름에 "403"/"conflict"
+  포함)에서 분류가 흔들릴 수 있다 — MVP 허용, QA 플래그(P2-3 Risks).
+
 ## 인용 출처
 
 | 출처 | 용도 |
@@ -267,6 +413,9 @@ Phase 1에 등장"은 이 migration으로 실현된다.
 | `.orca/state/reports/task_05710cd5c1fa-implementer.md` (P1-2) | §8 토큰 사전 검사 메시지, 엔드포인트·페이지네이션 파라미터, 커넥터 토큰 비노출 보장, ValidationError 502 버킷 근거 |
 | `.orca/state/reports/task_f7331252f4f8-implementer.md` (P1-3) | §8 API 계약 shape, 오류 코드 매핑, 정렬 관례, CORS, migration 실행 관측, 동기 실행 Risks |
 | `.orca/state/reports/task_7f6210e9110e-implementer.md` (P1-4) | §8 UI 동작(목록·배지·동기화 버튼·선택·4상태), 동기화 요약 포맷, 선택 영속화 없음 |
+| `.orca/state/reports/task_ae57372dc1b3-implementer.md` (P2-1) | §9 git runner 계약(env 토큰 주입·스크러빙·timeout 상수), workspace 경로 검증, fullmatch 근거, symlink skip |
+| `.orca/state/reports/task_208b5900b434-implementer.md` (P2-2) | §9 UI 동작(클론 버튼·클론됨 배지·실패 재시도·요약), 클론 상태 영속화 없음 |
+| `.orca/state/reports/task_e1f54a084a72-implementer.md` (P2-3) | §9 클론 서비스/API 계약, 오류 분류 순서 근거(D2), 엣지 계약, workspace 루트 해석(D5), 한계 Risks |
 | `.github/workflows/ci.yml` | workflow 원문(job/step 이름, 버전, cache) |
 | `.env.example`, `frontend/.env.example`, `frontend/package.json` | 키 구조, scripts(`dev`/`build`/`lint`/`test`) |
 | `AGENTS.md` | 안전 규칙(토큰 비노출) |

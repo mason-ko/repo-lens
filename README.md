@@ -72,6 +72,8 @@ MVP는 저장소 수집, 정적 분석, 근거 관리, AI 평가, 추천 검토,
    전부 exit 0 기대) — `docs/DEVELOPMENT.md` §검증 명령 계약 표
 7. Phase 1(저장소 목록·동기화): `.env`에 `GITHUB_TOKEN` 설정 후 저장소 목록 페이지 동기화
    버튼 또는 `POST /repositories/sync`로 동기화 — `docs/DEVELOPMENT.md` §8 참조
+8. Phase 2(로컬 클론·업데이트): 저장소 목록에서 선택 후 클론 버튼 또는
+   `POST /repositories/clone`으로 클론·업데이트 — `docs/DEVELOPMENT.md` §9 참조
 
 ## 기술 스택 초안
 
