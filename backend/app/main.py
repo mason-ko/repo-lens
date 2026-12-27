@@ -22,7 +22,23 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import analysis, evaluation, evidence, health, repositories
+from app.api.routes import (
+    analysis,
+    decision,
+    evaluation,
+    evidence,
+    health,
+    reevaluation,
+    repositories,
+)
+
+# ``settings`` is aliased (ruff isort keeps ``as`` imports in their own
+# statement): ``create_app``'s ``settings`` parameter (the Settings
+# instance) shadows the module name inside the function body, so
+# ``settings.router`` would raise AttributeError. Worker decision, P7-3
+# report (the task's import enumeration also omitted ``settings`` —
+# the include_router line needs it).
+from app.api.routes import settings as settings_routes
 from app.core.config import Settings
 from app.infrastructure.database.session import build_engine, build_session_factory
 
@@ -78,6 +94,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(evidence.router)
     app.include_router(analysis.router)
     app.include_router(evaluation.router)
+    app.include_router(decision.router)
+    app.include_router(reevaluation.router)
+    app.include_router(settings_routes.router)
     return app
 
 
