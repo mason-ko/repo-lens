@@ -1,12 +1,12 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P5-2 ( upcoming — spec 작성 중)
+- **Task ID (runtime hint, machine-local):** P5-3 ( upcoming — spec 작성 중)
 - **Dispatch ID (runtime hint, machine-local):** TBD
-- **Title:** Phase 5-2: Context Builder + Prompt Version 관리
+- **Title:** Phase 5-3: Pydantic 출력 스키마 + Evidence ID 참조 검증
 - **Role:** implementer
-- **Status:** SPEC_WRITING — P5-1 완료 (2f2b6c7), P5-2 스펙 작성 중
-- **Acceptance criteria:** EVALUATION_CONTEXT 상수 + 빌더 함수, 프롬프트 템플릿 + 버전 상수, 단위 테스트
-- **Relevant context:** P5-1 완료 (509+4 기준선). DEVELOPMENT_PLAN :132-133 (Phase 5 작업 4-5). P5-1 LLM Adapter 인프라 활용
+- **Status:** SPEC_WRITING — P5-2 완료 (b90f74e), P5-3 스펙 작성 중
+- **Acceptance criteria:** Pydantic 출력 스키마(criterion/score/reasoning/evidence_ids/confidence_label/limitations/missing_information), Evidence ID 참조 검증, 단위 테스트
+- **Relevant context:** P5-1/P5-2 완료 (531+4 기준선). DEVELOPMENT_PLAN :134-135 (Phase 5 작업 6-7). P5-2 Context Builder 활용, LLM 출력 검증
 - **Report:** `.orca/state/reports/` — implementer 보고서 예정
 
 The Coordinator updates this file when a task becomes active and clears it when the task
