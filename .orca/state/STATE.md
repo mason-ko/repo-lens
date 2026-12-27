@@ -15,7 +15,7 @@
 
 ## Active work
 - **P6-8 QA settlement 완료** (e8fc1d2) — **verdict APPROVED, blocking 0**: 커맨드 계약 8/8 exit 0(673+4 정확/-rs skip 사유 실측, 76/76+build), 안전 위반 0(canary 라이브 probe, subprocess 지점 2곳 P3-6 분류 불변), 규율 위반 0(보류 4층·append-only 3종·분리 양방향·생성기 순수성), 완료 조건 작업 7/7+완료조건 4/4 충족(문서 권위 — NC-3 스펙 근사치 교정), 오너 대기 3건 정직 기록, §13 스팟 18/18, 오염 38파일 0+보고서 자체 스캔 17 적발→0, 크로스-phase 0(alembic 단선 f24cf6cbae63, RUNNING 계약, frontend diff 0줄, 16커밋 37파일 +5,354/-73). Coordinator 독립 검증: pytest 673+4 + frontend 76/76 재실행 일치, 보고서 오염 0. NC 6건 수락 → §7.7/오너 큐
-- **Phase 6 체크포인트 진행 중** — PROJECT_CONTEXT §7.7 결정 13건 기록 + §1 갱신(Phase 0-6 complete) 완료 → push 예정 → CI 관측 → 오너 보고서
+- **Phase 6 체크포인트 완료** — §7.7 결정 13건 + §1 갱신(ab2a5f6) + push(20커밋) + CI run 52112242777 green(675+2 보완 일치/76/76) — 오너 보고서 전달 완료, Phase 7 킥오프 다음
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
@@ -28,7 +28,7 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- **Phase 6 체크포인트 진행** — §7.7 결정 13건 + §1 갱신 커밋 후 push(20커밋 실측) → CI 관측(green 확인 후 기록 커밋) → 오너 보고서 전달 → **Phase 7 킥오프**(Frontend Product UI :174- — Dashboard/화면 구조, Phase 6 서비스 계층 UI 연결: 추천 표시·결정 기록(사유 prompt FR-10)·Decision History(FR-09)·명세서 복사(Flow D)·재평가 트리거(R-S4.7/model_identifier "" 검증 R5))
+- **Phase 6 체크포인트 완료** — push(8b0350b..ab2a5f6, 20커밋) + **CI run 52112242777 green**(backend 675 passed + 2 skipped = 총 677 보완 일치 — 로컬 skip 4건 중 symlink 2건 ubuntu 실실행 통과, junction 2건 win32 가드 skip by design; frontend 76/76 + lint + build; ruff clean) → **Phase 7 킥오프**(Frontend Product UI :174- — Dashboard/화면 구조, Phase 6 서비스 계층 UI 연결: 추천 표시·결정 기록(사유 prompt FR-10)·Decision History(FR-09)·명세서 복사(Flow D)·재평가 트리거(R-S4.7/model_identifier "" 검증 R5))
 - Phase 6 Wave **전부 완료**: P6-1(f759805) → P6-2(54c713f) → P6-3(1994f7e) → P6-4(baae728) → P6-5(c8ad6fb) → P6-6(b082027) → P6-7(b23fa7e) → P6-8 QA APPROVED(e8fc1d2). 기준선 593+4→673+4(+80), frontend 76/76 불변
 - 오너 보고서 체크포인트 전달 항목(Phase 6 누적): (1) rule-5 2차 이연 + criterion↔fact affinity 매핑 결정 필요(§7.7 결정 3 — 필수 노출) (2) R-P3/R-P4 ruling 상수 검토(§7.7 결정 4) (3) 인용 체인 드리프트 — "7.4 decision 6 (generous schema)" 대응 엔트리 추가/재번호화 재량(§7.7 결정 12) (4) 완료 조건 :147/:151 로컬 LLM 엔드포인트 + GITHUB_TOKEN 실계정(동일 등급 오너 대기) (5) §7.3 DATA_MODEL gap + fact_key 수준 조인 정밀도 (6) GITHUB_METADATA category ruling (7) R3 missing_information_json 편차 (8) NC-4 FK PRAGMA/NC-6 criterion 정규화/NC-1 문서 패스 후보
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
