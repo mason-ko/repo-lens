@@ -669,7 +669,7 @@ run을 깨뜨리지 않는다 — warning + 중단 + best-effort rollback, run s
 ### 11.3 조회·유효성 검사 API
 
 엔드포인트 2종이다(§7.5 결정 10(:159); 라우터 등록은 P1/P2 관행 —
-`backend/app/main.py:25`/`:78`). run_id/evidence_id는 opaque passthrough이고
+`backend/app/main.py:25-34`/`:95`). run_id/evidence_id는 opaque passthrough이고
 미존재·malformed 입력은 404다(422 아님 — 결정 4: "형식 강제 없음, 404가
 방어").
 
@@ -776,8 +776,9 @@ symlink 거부).
 Phase 5(LLM Adapter 및 Evaluation) 구현 사실·검증 결과 참조이다 — 목표는 "로컬 LLM이
 Evidence 기반 평가를 수행하도록 합니다"이다(`docs/DEVELOPMENT_PLAN.md` :132). **이 Phase에도
 사용자 도달 가능 진입점은 없다** — 평가는 application 계층 서비스 호출이다
-(`execute_evaluation`/`reevaluate_repository`), 신규 API 라우터 0건(`backend/app/main.py:25`
-— health/repositories/evidence 라우터만 등록, `app/api/**`에 `evaluation` 언급 0건).
+(`execute_evaluation`/`reevaluate_repository`), 신규 API 라우터 0건(작성 시점 관측 —
+`backend/app/main.py:25` 단일행 import: health/repositories/evidence 라우터만 등록,
+`app/api/**`에 `evaluation` 언급 0건. 현재 HEAD: 라우터 9개 등록 — `main.py:25-34`/`:93-104`).
 재평가 트리거 API/UI는 Phase 7 이월이다(분석 트리거 이월 §7.4 결정 1 계승 — P5-5 보고서
 Risks: `reevaluate_repository`의 호출자가 아직 없다). 완료 조건 6건(:147-152) 요약 —
 :147 "로컬 LLM 엔드포인트 연결", :148 "JSON 형식 오류 처리", :149 "존재하지 않는 Evidence
@@ -927,7 +928,7 @@ P5-2의 컨텍스트 규율도 입력 단계에서 소스 코드 전송을 차�
 메시지에 절대 노출되지 않으며, 파싱 실패 snippet은 200자 절단 + secret 패턴 마스킹이다
 (P5-1 보고서 §보안 규율 준수 — `test_api_key_never_appears_in_errors_or_logs` /
 `test_parse_error_masks_echoed_api_key`로 고정). `llm_enabled`(기본 False)는 Phase 5에서
-기동 로그(main.py:44-50 — non-secret 설정 로그) 외에는 쓰이지 않는다 — 평가 호출 게이팅
+기동 로그(main.py:61-68 — non-secret 설정 로그) 외에는 쓰이지 않는다 — 평가 호출 게이팅
 은 호출자 정책이다(§12.4).
 
 ### 12.3 검증 명령
@@ -988,11 +989,12 @@ None=보류(DATA_MODEL :102 — 0점 아님) + `has_deferred_judgement`(P5-3/P5-
 
 ### 12.4 한계·보류
 
-- **평가 트리거 API/UI 없음(Phase 7 이월)**: 이 Phase는 신규 API 라우터 0건(`main.py:25`
-  — health/repositories/evidence만 등록), `reevaluate_repository`의 호출자가 아직 없다
+- **평가 트리거 API/UI 없음(Phase 7 이월)**: 이 Phase는 신규 API 라우터 0건(작성 시점 관측 —
+  `main.py:25` 단일행 import: health/repositories/evidence만 등록; 현재 HEAD는 라우터 9개
+  — `main.py:93-104`), `reevaluate_repository`의 호출자가 아직 없다
   (P5-5 보고서 Risks) — Phase 7 트리거 API/UI 연결이 그 몫이다. 분석 트리거 이월
   (§7.4 결정 1)이 그대로 계승된다.
-- **`llm_enabled` 게이팅은 호출자 정책**: 이 키는 Phase 5에서 기동 로그(main.py:44-50)
+- **`llm_enabled` 게이팅은 호출자 정책**: 이 키는 Phase 5에서 기동 로그(main.py:61-68)
   외에는 쓰이지 않는다 — 평가 모듈은 게이팅 정책을 발명하지 않는다(evaluation_orchestration.py:30-34
   설계 근거 4 — `llm_enabled=False`인 Phase 7 트리거는 재평가를 호출하지 않을 뿐이다).
   완료 조건 :152는 run_analysis의 LLM 비의존으로 이미 충족된다.
@@ -1036,9 +1038,10 @@ None=보류(DATA_MODEL :102 — 0점 아님) + `has_deferred_judgement`(P5-3/P5-
 Phase 6(Recommendation & Decision) 구현 사실·검증 결과 참조이다 — 목표는 "평가를 사용자에게
 유용한 추천과 결정 이력으로 연결합니다"이다(`docs/DEVELOPMENT_PLAN.md` :157). **이 Phase에도
 사용자 도달 가능 진입점은 없다** — 추천·결정은 application 계층 서비스 호출이다
-(`generate_recommendation`/`record_decision`), 신규 API 라우터 0건(`backend/app/main.py:25`
-— health/repositories/evidence 라우터만 등록, Phase 6 변경 0 — `git diff` 관측; `app/api/**`의
-"decision" 언급은 모두 PROJECT_CONTEXT 결정 번호 주석이다). Dashboard·Decision History·명세서
+(`generate_recommendation`/`record_decision`), 신규 API 라우터 0건(작성 시점 관측 —
+`backend/app/main.py:25` 단일행 import: health/repositories/evidence 라우터만 등록, Phase 6
+변경 0 — `git diff` 관측; `app/api/**`의 "decision" 언급은 모두 PROJECT_CONTEXT 결정 번호
+주석이다. 현재 HEAD: 라우터 9개 등록 — `main.py:25-34`/`:93-104`). Dashboard·Decision History·명세서
 표시 UI는 Phase 7 이월이다(FR-09 :149·FR-10 :162·FR-11 :168 — ARCHITECTURE §9 UI 구조 :256).
 완료 조건 4건(:169-172) 요약 — :169 "모든 추천에 rationale 및 근거가 존재", :170 "정보 부족
 시 NEEDS_REVIEW", :171 "AI 추천이 사용자 결정을 덮어쓰지 않음", :172 "GitHub 쓰기 작업이
@@ -1388,7 +1391,8 @@ evidence.ts(P7-6 — contract :8-51 ← `app/api/schemas/evidence.py` docstring 
 frontend 모듈 JSDoc에 verbatim 이식하고 "do not drift"를 docstring 약속으로 고정한다 —
 **mechanical identity**(JSDoc " * " prefix 제거 후 byte 비교 — P7-4 5모듈 전수 IDENTICAL
 검증 선례; P7-9 문구 정정 후 evaluation 쌍 재검증: `evaluation.py:19-64` ↔ `evaluation.ts:
-8-53` 44행 IDENTICAL, 나머지 4쌍 무변화 IDENTICAL). wire 어휘는 frontend union이 backend
+8-53` IDENTICAL — 원시 행역 46행(양쪽 fence 포함) 전수 byte 통과이고, 44행은 fence 제외
+본문 행수(:20-63/:9-52)이다(P8-7 재실측). 나머지 4쌍 무변화 IDENTICAL). wire 어휘는 frontend union이 backend
 Literal을 미러한다(예: `RecommendedCategory`/`EvaluationConfidence`/`RecommendationConfidence`
 — evaluation.ts:67/:81/:88; confidence 2종은 동일 값이라도 독립 미러 — domain autonomy
 계승, P7-2 W-11 선례).
@@ -1696,7 +1700,7 @@ E2E 또는 통합 UI 테스트" → integration 4파일 7 테스트(Flow A 결�
 | `frontend/vite.config.ts` | plugins only — env 설정 없음(docblock 격리의 근거) |
 | `backend/app/domain/evaluation/models.py` :29/:71-72 | append-only per run — 유일성 미강제 노트(R-Y8.3 관측 근거) |
 | `backend/app/api/routes/reevaluation.py` :42 | 동기 실행 계약(폴링 거부 ruling 근거) |
-| `backend/app/main.py` :25-33/:41/:92-99 | 라우터 import 블록/settings alias/include_router 8줄 — openapi 경로 18 실측(GET 12 + POST 6) |
+| `backend/app/main.py` :25-34/:42/:93-104 | 라우터 import 블록(8 모듈)/settings alias/include_router 9줄 — openapi 경로 19/operations 20 실측(GET 13 + POST 7 — /comparisons 이중 메서드)(P8-7 NC-A 재실측) |
 | `backend/app/api/schemas/evaluation.py` :134-146 | EvaluationListResponse — count=len(items)·페이지네이션 없음(MVP) |
 
 ### 14.8 한계·보류
@@ -1724,6 +1728,311 @@ E2E 또는 통합 UI 테스트" → integration 4파일 7 테스트(Flow A 결�
   adjudicated)는 별도 오너/체크포인트 판단 유지 사항이다 — 본 wave는 건드리지 않았다.
   §1-§13도 무수정이다(pure insertion — 이 절만 신규; 작성 중 발견한 기존 섹션 drift는
   보고서 NC 큐에 기록만 했다).
+
+## 15. Repository Comparison (Phase 8)
+
+Phase 8(Repository Comparison) 구현 사실·검증 결과 참조이다 — 목표는 "저장소 간 유사성과
+차별점을 근거와 함께 보여줍니다"이다(`docs/DEVELOPMENT_PLAN.md` :206). 제품 계약은 PRD Flow
+C(:51-55 — 두 개 이상 저장소 선택 → 기술 스택/의존성/구조/프로젝트 목적 비교 → 유사점·차이점
+각각에 근거 제공 → 사용자 검토)과 FR-08(:141-147 — 기술 스택·의존성 비교 :142 / 디렉터리
+구조 비교 :143 / 프로젝트 목적·기능의 의미적 유사성 :144 / 공통점·차이점 표시 :145 / 비교
+주장마다 Evidence 연결 :146 / 같은 언어 또는 프레임워크만으로 중복 판단 금지 :147)이다.
+**Phase 7 이후 처음 추가되는 글로벌 nav 진입점** — nav 4번째 링크 "비교"
+(`frontend/src/App.tsx:29-34` — :33) + `/comparisons` 라우트(:70 — 8번째 화면). §14.2의 nav
+3링크/라우트 7종 앵커는 P7-9 작성 시점 관측이다 — P8-6 diff drift는 보고서 NC 큐에 기록
+전용이다(§15.9 관행). 6-wave 구성: P8-1 도메인·마이그레이션(`3835f41`) → P8-2 결정적 정책
+(`9c23884`) → P8-3 LLM 의미 유사성(`4fa1d61`) → P8-4 오케스트레이션·영속화(`3a29daf`) →
+P8-5 API(`8fc1be9`) → P8-6 UI(`b2465a8`) — 전부 git log 실측. 동기 실행 계약은 P3-4
+(`reevaluation.py:42` 동일 등급) 계승, 폴링 거부 ruling(§14.4) 계승이다.
+
+### 15.1 도메인 모델과 마이그레이션(P8-1)
+
+`RepositoryRelation`(`backend/app/domain/comparison/models.py:127` — 168행)으로 비교 결과
+저장 테이블은 이 하나다. 필드 8종(:158-168)은 DATA_MODEL 필드 목록(:142-150)과 1:1 대응이다:
+source/target analysis run FK(:159-160 — DATA_MODEL :174 "AnalysisRun N --- N AnalysisRun
+(RepositoryRelation)"), `relation_type` String(32)(:161 — 4값 `RELATION_TYPES`(:103-110 —
+TECH_STACK_SIMILARITY/STRUCTURE_SIMILARITY/PURPOSE_SIMILARITY/POSSIBLE_DUPLICATE ↔
+DATA_MODEL :146; `validate_relation_type`(:113-124) 어휘 검증 관문), `similarity_score`
+nullable(:165 — DATA_MODEL :102 "`null`은 0점이 아니라 평가 불가를 의미합니다" 규율 계승),
+`explanation` Text(:166), `evidence_ids_json`(:167), `created_at`(:168). `__table_args__`
+(:145-156) = source run index(:146-149) + `uq_repository_relations_pair_type_key`(:150-155
+— DATA_MODEL :152 "동일 저장소 쌍의 중복 결과를 방지하도록 정규화된 쌍 키를 둘 수 있습니다"
+옵션 채택; pair+type 유일성). 모듈 docstring(:1-80)이 ruling 6건을 기록한다 — pair 정규화는
+app 계층 책임 / 중복 판정 semantics / 저장소 수준 dedupe 미강제 / self-pair guard / 언어만으론
+중복 판정 금지(FR-08 :147) / 최소 index.
+
+마이그레이션 `4cb172bedbba_create_repository_relations_table.py`(88행): revision(:16) /
+down_revision `f24cf6cbae63`(:17) / upgrade(:22-76 — `create_table` :52-71 + `create_index`
+:72-76) / downgrade(:79-88 — `drop_table` :88). P8-7 `alembic heads` 실측: 단일 head
+`4cb172bedbba` — 체인 온전. 왕복(upgrade→downgrade→upgrade) 재검증 기록은 파일 docstring
+(:48-50)에 있다.
+
+### 15.2 결정적 비교 정책(P8-2)
+
+`backend/app/application/comparison/policy.py`(953행) — 결정적 2차원 모듈이다. ruling
+기록은 docstring(:1-148)에 있다: 결정적 purity(:20-33) / 차원 ruling(:39-65) / evidence
+인용 ruling(:66-79) / worker decision 1-8(:81-147 — decision 1 Fraction half-up(:85-93),
+decision 2 skip 어휘(:94-102)). TECH_STACK 차원(:644 — 기술 스택·의존성 비교, FR-08 :142)과
+STRUCTURE 차원(:788 — 디렉터리 구조 비교, :143)이 차원별 결과(`ComparisonDimensionResult`
+:248 — 하위 신호 행 `SubSignalReport` :232) 또는 skip(`ComparisonSkip` :269)을 낸다. 점수는
+`_score_from_ratios`(:447-466): ratio 평균 Fraction(:462) + `floor(100 * mean + Fraction(1,
+2))` half-up(:463) + 0-100 범위 일탈 `ValueError` fast-fail(:464-465 — 502 매핑 근거,
+§15.5). skip 어휘 4코드(:185-188 — `no_present_facts`/`no_citable_evidence`/
+`unparseable_values`/`no_usable_signals`). evidence 인용 cap은 per-run:
+`_CITATION_CAP_PER_RUN`=20(:199) + `_citable_evidence`(:501-532 — VALID only, attribution
+필터, cap 적용 :532) + 우선순위(`_citation_priority` :486). `compare_runs`(:899-941)은 차원
+순서를 TECH_STACK→STRUCTURE로 고정한다(:935).
+
+### 15.3 LLM 의미 유사성 계층(P8-3)
+
+PURPOSE_SIMILARITY(FR-08 :144)는 유일한 LLM 차원이다 — 5모듈 분리가 적용됐다:
+
+- **prompts.py**(101행): `COMPARISON_PROMPT_VERSION`="compare-v1"(:36) / system prompt
+  (:39-49) / user template(:54-69) / `build_comparison_messages`(:72-93). DATA_MODEL의
+  `PromptVersion` 표(:154-163)는 비교 프롬프트에 대해 정의되지 않았다 — 상수 고정은 owner
+  queue 기록이다(execution.py:43-51, orchestration :164-166 동일 등급 gap).
+- **context.py**(207행): per-side 섹션 빌더 — `_repository_section`(:85) /
+  `_documentation_summary`(:103) / `_evidence_side_section`(:138) /
+  `build_comparison_context`(:165). evidence cap은 **per-side**다: `MAX_EVIDENCE_ITEMS`=50
+  (:62 — `app/application/evaluation/limits.py:21` 실측 50; 적용 :161, limits 반출 :203).
+  worker decision(:27-31 — global id-ascending cap은 한쪽을 완전히 기아시킬 수 있다).
+  excerpt/content_hash 제외(:48-53 — 소스 코드 전송 차단 규율 계승).
+- **schemas.py**(94행): `PurposeSimilarityResult`(:49) — `score` int|None ge0 le100(:52-57 —
+  **None=보류, 0이 아니다** — DATA_MODEL :102 + FR-07 :137 "정보가 부족하면 점수를 임의로
+  부여하지 않아야 합니다" 계승) / `explanation`(:58-61 — validator :79-84) / `evidence_ids`
+  1개 이상(:62-65 — validator :86-91, per-claim grounding FR-08 :146) / `confidence_label`
+  high|medium|low(:66-69 — 영속화되지 않는다). `extra="forbid"` 미설정(R1 유예 — :33-34
+  기록).
+- **validation.py**(170행): LLM 출력 검증 — 존재성 anti-forgery + side attribution
+  anti-cross-side(`_check_side_attribution` :65 — SIDE_A :57 / SIDE_B :58), 전-result 거부,
+  str↔UUID 정규화, full-form은 P8-4에 handoff된다(`validate_purpose_result` :98, docstring
+  :1-46). DATA_MODEL :181 "Evidence ID는 클라이언트가 임의로 생성하거나 조작하지 못하게
+  합니다"의 backend 측 미러다.
+- **execution.py**(279행): `execute_purpose_comparison`(:149 — `PURPOSE_RELATION_TYPE` :93
+  는 `validate_relation_type("PURPOSE_SIMILARITY")` 검증값이다). skip semantics(R-83.7 —
+  :23-41: precondition 실패는 `SKIP_NO_CITABLE_EVIDENCE` 재사용, LLM 보류는 신규 코드
+  `SKIP_DEFERRED_JUDGEMENT`="deferred_judgement" :100) + `ComparisonSemanticError`(:109) /
+  `purpose_grounding`(:113) / `is_deferred_judgement`(:261).
+
+### 15.4 오케스트레이션과 영속화(P8-4)
+
+`comparison_orchestration.py`(618행) — 13-step flow(docstring :1-168, 단계 목록 :12-24).
+핵심 ruling:
+
+- **run resolution**(:36-52): 각 측 최신 comparable run — `_COMPARABLE_RUN_STATUSES`
+  (:208-210 — {SUCCEEDED, PARTIALLY_SUCCEEDED}) + (started_at, id) DESC. 동일 어휘가 route
+  계층 미러다(`routes/comparison.py:198-200`).
+- **pair 정규화**(:68-75): `_canonical_pair`(:331) — UUID 정렬. 쓰기는 고정 순서, 읽기는
+  order-agnostic이다(§15.5).
+- **atomicity**(:53-61): zero rows → DB 무접촉; relation 행은 **단일 commit**으로 저장된다
+  — 부분 영속화는 불가능하다.
+- **pre-check 3 strata**(:77-99): `_precheck_pair_conflict`(:344) — self-pair guard, 기존
+  행 409, gate 검증 순서가 route 계층에서 고정된다.
+- **POSSIBLE_DUPLICATE derivation**(:118-152 rule + `_derive_possible_duplicate` :375-430
+  구현 — owner-review grade proposal): 3조건 동시 충족(:383-391) — (1) PURPOSE decided row
+  존재(skip/보류는 여기에 도달하지 못한다), (2) purpose score가
+  `_DUPLICATE_MIN_PURPOSE_SCORE`=70 이상(:222 — 적용 :413), (3) TECH_STACK dependencies
+  sub-signal의 공유 정규화 패키지 1개 이상(:411 — 언어/프레임워크 동일성 너머의
+  corroboration). **언어는 derivation 입력에 절대 사용되지 않는다**(:387-388 — FR-08 :147).
+  score는 passthrough(발명 없음 — :424-426), evidence는 purpose+TECH_STACK 인용의 sorted
+  union(:428 — per-claim grounding), `sub_signals=()`(:429 — PURPOSE 행과 schema 동일성).
+  explanation 템플릿(:415-421 — "language or framework identity alone never derives this
+  judgement").
+- `compare_repositories`(:436-618) — self-pair guard(:486-487), full-form 검증 handoff
+  (:101-116), 로깅 규율(:160-167 — prompt_version gap :164-166 기록).
+
+`comparison_persistence.py`(246행) — `save_comparison_results`(:106): triple pre-check
+(ruling 2), zero-row DB 무접촉(:49-52), defensive 재검증(:53-62), 단일 시계(:63-64),
+sub_signals 미영속화(:68-70 — §15.10 skip 한계 근거), FK PRAGMA 한계(:71-75), list
+order-agnostic(:76-80). `ComparisonConflictError`(:95-103 — route 409 매핑).
+`list_comparison_relations`(:217-246): pair-scoped or_ 양방향 매칭(:233-242 — (a,b)/(b,a)
+동일 결과) + (created_at, id) ASC(:244), 다른 pair 행은 절대 섞이지 않는다(:227-228).
+
+### 15.5 API — 트리거와 relations 라우트(P8-5)
+
+`schemas/comparison.py`(152행): contract fence(:9-15), `RelationTypeLiteral`(:64-69 —
+backend Literal ↔ `RELATION_TYPES` drift-pin), `ComparisonTriggerRequest`(:72-83) /
+`ComparisonRelationOut`(:86-106 — 필드 8종) / `ComparisonSkipOut`(:109-119) /
+`ComparisonTriggerResponse`(:122-135 — relations+skips) / `ComparisonListResponse`(:138-152
+— count=len(items) — §14.7 :1700 evaluation 규율 계승).
+
+`routes/comparison.py`(403행): docstring(:1-143)이 동기 실행(:11-23 — production
+`OpenAIClient` 제2 생성 지점, reevaluation 동일 등급) / R5 gate(:25-34) / contract fence
+(:39-101 — frontend `comparison.ts:7-69` mechanical identity, §15.6) / 규율(:103-142)을
+기록한다. 고정 메시지 5건(:188-192 — self-pair / LLM 비활성 / model 미설정 / conflict /
+incomplete — 영어 verbatim 문자열. frontend MSG 상수 3건(`comparisonHelpers.ts:138-140`)이
+`:189-191`과 byte-identical 미러다).
+
+- `trigger_comparison`(:268-359): self-pair 422(:292-293 — gate **이전**) → R5 409×2
+  (:296-299 — LLM 비활성/model 미설정) → `OpenAIClient(settings)`(:304) → 404(:309-315 —
+  comparable run 부재) → 409 conflict(:316-328 — never-echo) → 502 semantic(:329-338 —
+  `ComparisonSemanticError`) → 502 `ValueError`/`IntegrityError`(:339-350 — policy
+  fast-fail/persistence conflict 폴백). 모든 예외 체인은 `from None`이다 — 내부 노이즈와
+  secret 노출을 막는다.
+- `list_comparisons`(:363-403): 존재성 404(:386-389 — run resolution **이전**, trigger
+  미러) → 각 측 최신 comparable run(:391-392) → 한 측이라도 run이 부재하면 honest empty
+  list(:395-396 — items=[], count=0 — 404/409 아니다) → pair-scoped 행(:399). superseded
+  run pair의 과거 행은 DB에 남지만(append-only, 삭제 없음) 이 표면에서는 자연스럽게
+  내려온다 — latest-run resolution이 "현재 비교"를 정의한다(:378-382 docstring, §15.10).
+
+**openapi 실측**(P8-7 in-process 재실측): 경로 19 / operations 20(GET 13 + POST 7) —
+`/comparisons`가 유일한 이중 메서드 경로다(GET+POST). §14.7 :1699 행의 P7-9 작성 시점
+"경로 18(GET 12 + POST 6)"는 drift다 — NC-A 정정 대상(구→신은 보고서에 기록).
+`ValueError`→502 매핑은 오너 등급 유산이다: 결정적 정책의 범위 fast-fail + persistence
+conflict는 서버 측 고장이다 — 고정 메시지로 5xx로 표출하고 client 4xx로 위장하지 않는다.
+
+### 15.6 UI — Flow C 화면(P8-6)
+
+P8-6 커밋 실측(`git show b2465a8 --stat`): 14파일 +2073/-23 — 신규 9(모듈 5 + 테스트 4) +
+변경 5(App.tsx/App.test.tsx/clients.test.ts/fixtures.ts/navigation.integration).
+
+- **comparison.ts**(197행 — wc -l): contract note(:4-5 — `routes/comparison.py` docstring
+  :39-101 인용) + contract fence(:7-69). **P8-7 byte 재비교 실측**: JSDoc " * " prefix
+  제거 후 63행 양측 IDENTICAL(mismatch 0, fence 행 포함) — §14.1 :1389-1391 mechanical
+  identity 관행의 6번째 쌍이다. `RelationType`(:86-90 — backend Literal 미러) /
+  `ComparisonRelationOut`(:101-117) / `ComparisonSkipOut`(:127-131) / `triggerComparison`
+  (:173-182 — POST) / `listComparisons`(:193-198 — GET, query param 2종).
+- **useComparisons.ts**(122행): `comparisonsQueryKey`(:47-48 — **pair-normalized**:
+  `[...ids].sort()` — A/B 같은 키) / idle 키(:55) / `comparisonsQueryOptions`(:72-85 —
+  미완전 또는 self pair → `enabled: false`(:77) fetch 없음, 완전 pair → `enabled: true`
+  (:83; docstring :12) / `triggerComparisonMutationOptions`(:98-111 — invalidation
+  `exact: true`(:107 — 3요소 키 정확 일치, docstring :19) / `useComparisons`(:88) /
+  `useTriggerComparison`(:120).
+- **ComparisonPage.tsx**(80행): order-sensitive envelope 규율(docstring :1-21) —
+  `TriggeredPair`(:28-31) state(:40/:47 — 트리거 시점 기록), `pairMatches` 파생(:54-57),
+  `triggerResult`/`triggerFailure`는 pairMatches 게이트(:74-75 — A/B swap → envelope
+  소멸, 목록 표면이 이어받는다).
+- **ComparisonView.tsx**(414행): `RelationCard`(:114-166 — article/dl 시맨틱, explanation
+  plain text(:147), evidence mono chips(:148-162), deep-link 부재 honest note(:158-160)) /
+  `PairSelect`(:175-208). header h1 "Comparison"(:236 — A/B 순서 노트 :237-240). 선택
+  4-분기(:245-281 — 목록 에러 :245-249 / loading :250-251 / 저장소 0 :252-253 / 저장소 1
+  가이던스 :254-255 "비교에는 서로 다른 저장소 2개가 필요합니다" / select 2종 :256-273 /
+  stale alert :274-279 — `role="alert"` + "표시된 데이터는 이전 조회 결과입니다"). 트리거
+  버튼(:287-294 — `disabled={!pairReady || isTriggering}` :290, 라벨 "비교 실행 중…"/"비교
+  실행" :293). self-pair 가이던스(:298-299) / 미선택 가이던스(:301) / evidence deep-link
+  부재 노트(:305-308) / summary `role="status"`(:310-314) / 실패 alert(:315-348 — verbatim
+  :317, gate→Settings 링크 :318-326, conflict :327-332, incomplete/atomicity 재시도
+  :333-338, 저장소 :339-343, edge :344-346). zero-row `EmptyState` 2-variant(:355-363 —
+  skips>0 → "저장된 비교 행이 없습니다 — 분석 정보가 부족한 차원은 보류되었습니다."
+  :358-359, 그 외 → "저장된 비교 행이 없습니다." :360). 목록 표면(:364-385 — empty :384).
+  **보류 섹션**(:387-409 — h3 "보류된 비교 차원" :389, 배지 :395-399, reason verbatim mono
+  :400-402, 한국어 라벨 :403).
+- **comparisonHelpers.ts**(190행): 어휘 ruling(:8-11 — POSSIBLE_DUPLICATE의 표시 라벨은
+  가능성 어휘 "중복 가능성"이고 단정형 "중복"이 아니다 — :45 동일). `relationTypeBadge`
+  (:48-59 — 라벨 4종, POSSIBLE_DUPLICATE amber :56-57) / `skipReasonLabel`(:68-83 — pin
+  5코드 + 기본값 verbatim :80-81) / `similarityScoreBadge`(:96-101 — null → "보류"
+  :97-98, 0이 아니다) / `formatComparisonSummary`(:109-111) / `ComparisonFailureKind` 7종
+  (:114-121) / MSG 상수 3건(:138-140 — backend `routes/comparison.py:189-191`과
+  byte-identical) / `describeComparisonError`(:164-191 — 7분기).
+- **테스트 자산**: `fixtures.ts` 빌더 +2(`makeComparisonRelation` :214 /
+  `makeComparisonSkip` :235 — need-driven ruling R-F6 item 5 계승, docstring :4-5) /
+  `integration/comparison.integration.test.tsx`(187행 — 테스트 2건: :118 pair 선택 →
+  동기 트리거 → 결과+보류 검토 / :168 A/B swap envelope 소멸 — 목록 표면 인계) /
+  `navigation.integration.test.tsx` +1건(:64 Dashboard → Comparison smoke). frontend
+  비교 wave 테스트 실측 합(P8-7): **54건** = clients.test.ts comparison describe 3건(:214)
+  + helpers 16 + view 24 + hook 6 + App 2(:97/:125) + integration 3(comparison 2 +
+  navigation 1).
+
+### 15.7 완료 조건 매핑과 오너 등급 결정 계승
+
+**완료 조건 4건 매핑**(DEVELOPMENT_PLAN :218-221 ↔ 구현 표면 — ruling 3 의무):
+
+| 기준(DP 행) | 충족 표면 |
+|---|---|
+| :218 "두 개 이상 저장소 비교" | pair select 2종(:256-273) + 1-저장소 가이던스(:254-255) + self-pair guard(orchestration :486-487, routes :292-293 422) + `_canonical_pair`(:331) — PRD Flow C :52 |
+| :219 "유사성의 근거 및 차이점 표시" | 행별 explanation+evidence_ids_json(models :166-167) + RelationCard chips(:148-162) + 차원별 결과 3종(policy :248 — TECH_STACK/STRUCTURE/PURPOSE + sub-signals :232) + similarity 배지(helpers :96-101) — PRD :145-146, Flow C :54 |
+| :220 "동일 언어 사용만으로 중복 판정하지 않음" | derivation 3조건 — 언어는 입력에 쓰이지 않는다(:383-391, :387-388) + threshold 70(:222) + models docstring ruling 5 + "중복 가능성" 어휘(helpers :8-11/:57 amber — 단정형 아님) — PRD :147 |
+| :221 "분석 정보가 부족한 비교는 보류" | skip 어휘 5코드(policy :185-188 + execution :100) + score None=보류(schemas :52-57, helpers :97-98 "보류") + zero-row 2-variant(:355-363) + 보류 섹션(:387-409) — FR-07 :137, DATA_MODEL :102 계승 |
+
+**오너 등급 결정 계승**(본 wave는 문서 wave다 — 결정은 기존 wave 기록의 정직한 계승이다):
+derivation threshold 70 + shared-dep corroborator(3조건) / Fraction half-up(policy decision
+1) / per-side cap 50(context decision) / `deferred_judgement` 신규 skip 코드 / prompt_version
+gap(`PromptVersion` 표 미사용 — owner queue) / run resolution {SUCCEEDED,
+PARTIALLY_SUCCEEDED} + 단일 commit atomicity / `ValueError`→502 / nav 라벨 한국어 ruling +
+pair 선택 UI + evidence deep-link 부재(honest note) + POSSIBLE_DUPLICATE "중복 가능성"
+어휘.
+
+### 15.8 검증 명령과 베이스라인(P8-7 실측)
+
+**§4 커맨드 계약 8건 유지** — P8-7 재실행 결과(작성 시점 실측):
+
+- backend: `ruff check .`("All checks passed!") / `ruff format --check .`("158 files
+  already formatted") / `pytest`(**897 passed + 4 skipped** — 42.68s). 비교 서브셋 6파일
+  (`test_comparison_*.py`) 재실행: **166 passed**(6.26s).
+- frontend: `npm ci` / `npm run lint` exit 0 / `npm test`(**314 passed — 36 files**) /
+  `npm run build` exit 0(182 modules, 359.93 kB, 160ms).
+- `pip install -e ".[dev]"` skip — P7-9 선례 계승: `backend/pyproject.toml` 무수정(P8-7
+  `git diff` 0 실측).
+- `alembic heads` 실측: 단일 head `4cb172bedbba`. openapi in-process 실측: 경로 19 /
+  operations 20(GET 13 + POST 7).
+- wave 커밋 실측(git log): `3835f41`(P8-1) / `9c23884`(P8-2) / `4fa1d61`(P8-3) /
+  `3a29daf`(P8-4) / `8fc1be9`(P8-5) / `b2465a8`(P8-6 — stat 14파일 +2073/-23).
+
+### 15.9 인용 대조표
+
+아래 행은 전부 P8-7 작성 시점 현재 작업 트리에 재실측했다(행번호 drift 한계는 기존
+§9–§13 관행대로 — 작성 시점 실측 기록, 이후 파동에서 발견된 drift는 NC 큐로 보고서에
+기록). PRD/DEVELOPMENT_PLAN/DATA_MODEL/ARCHITECTURE 앵커는 원문 대조 재검증 완료, 코드
+심볼은 grep/wc 실측이다.
+
+| 인용 | 사실 |
+|---|---|
+| `docs/DEVELOPMENT_PLAN.md` :203-206/:209-215/:218-221 | Phase 8 목표·작업 7건·완료 조건 4건 |
+| `docs/PRD.md` :51-55/:141-147 | Flow C 4단계 · FR-08 6절(:145-147 근거·차이점·언어만 금지) |
+| `docs/DATA_MODEL.md` :102/:139-152/:174/:181/:183 | NULL≠0 / RepositoryRelation 8필드+쌍 키 / N---N / Evidence anti-forgery / 무조건 제거 금지 |
+| `docs/ARCHITECTURE.md` :25/:37/:266/:279/:284-295 | Comparison API / Comparison Service / Comparisons nav / Comparison 화면 / 보안 경계 10절 |
+| `backend/app/domain/comparison/models.py` :1-80/:103-110/:113-124/:127/:145-156/:158-168 | ruling docstring / RELATION_TYPES 4값 / validator / RepositoryRelation / constraint / columns |
+| `backend/alembic/versions/4cb172bedbba_create_repository_relations_table.py` :16-17/:22-76/:79-88 | revision chain / upgrade(table+index) / downgrade |
+| `backend/app/application/comparison/policy.py` :185-188/:199/:447-466/:486/:501-532/:644/:788/:899-941 | skip 4코드 / cap 20 / half-up+fast-fail / 우선순위 / citable / 차원 2 / compare_runs |
+| `backend/app/application/comparison/prompts.py` :36/:39-49/:54-69/:72-93 | compare-v1 / system prompt / template / builder |
+| `backend/app/application/comparison/context.py` :27-31/:48-53/:62/:161/:165 | per-side cap ruling / excerpt 제외 / import / 적용 / builder |
+| `backend/app/application/evaluation/limits.py` :21 | MAX_EVIDENCE_ITEMS=50 |
+| `backend/app/application/comparison/schemas.py` :33-34/:49/:52-57/:58-65/:66-69 | R1 유예 / result model / score None / explanation+evidence / confidence |
+| `backend/app/application/comparison/validation.py` :57-65/:98 | side 상수 + attribution / validator |
+| `backend/app/application/comparison/execution.py` :93/:100/:109/:149/:261 | relation type / deferred 코드 / semantic error / executor / deferred check |
+| `backend/app/application/services/comparison_orchestration.py` :208-210/:222/:331/:344/:375-430/:436-618 | comparable statuses / threshold 70 / pair 정규화 / pre-check / derivation / orchestrator |
+| `backend/app/application/services/comparison_persistence.py` :95-103/:106/:217-246 | conflict error / save / list(pair-scoped) |
+| `backend/app/api/schemas/comparison.py` :9-15/:64-69/:72-152 | contract fence / drift-pin / wire model 4 |
+| `backend/app/api/routes/comparison.py` :39-101/:188-192/:268-359/:363-403 | contract fence / 고정 메시지 5 / trigger / list |
+| `frontend/src/api/comparison.ts` :4-5/:7-69/:86-90/:173-182/:193-198 | contract note / identity fence(63행 byte 재비교 IDENTICAL) / RelationType / fetch 2종 |
+| `frontend/src/hooks/useComparisons.ts` :47-48/:55/:72-85/:98-111 | pair 키 / idle 키 / options 게이트 / mutation |
+| `frontend/src/pages/ComparisonPage.tsx` :28-31/:54-57/:74-75 | TriggeredPair / pairMatches / envelope 게이트 |
+| `frontend/src/pages/ComparisonView.tsx` :114-166/:175-208/:245-281/:287-294/:355-363/:387-409 | RelationCard / PairSelect / 선택 4-분기 / 트리거 / zero-row 2-variant / 보류 섹션 |
+| `frontend/src/pages/comparisonHelpers.ts` :8-11/:48-59/:68-83/:96-101/:138-140/:164-191 | 어휘 ruling / 배지 3종 / MSG 상수 / error describe |
+| `frontend/src/App.tsx` :29-34/:70 | nav 4번째 링크 "비교" / `/comparisons` 라우트 |
+| `frontend/src/test/fixtures.ts` :214/:235 | P8-6 빌더 2종 |
+| `frontend/src/integration/comparison.integration.test.tsx` :118/:168 | 통합 테스트 2건 |
+| `frontend/src/integration/navigation.integration.test.tsx` :64 | Comparison nav smoke(P8-6 +1) |
+| `backend/tests/test_comparison_*.py` 6파일 | 테스트 166건(P8-7 서브셋 재실행) |
+
+### 15.10 한계·보류
+
+- **동기 실행(무폴링)**: `refetchInterval` 0 — §14.4 폴링 거부 ruling + P3-4 동기 실행
+  계약 계승. 긴 비교 중 UI는 `isTriggering`으로 차단된다(:290) — 진행률은 발명하지 않는다
+  (backend 미노출).
+- **order-sensitive envelope**: `triggerResult`/`triggerFailure`는 pairMatches 게이트다
+  (Page :74-75) — A/B swap 시 즉시 소멸하고 목록 표면이 이어받는다(integration pin :168).
+  의도된 ruling이다(envelope는 trigger 응답 스코프) — 다만 "swap하면 envelope이 사라진다"는
+  사용자 관측 동작이다.
+- **skip은 미영속화**: sub_signals/skip은 DB에 저장되지 않는다(persistence :68-70) —
+  "보류된 비교 차원" 섹션(:387-409)은 trigger envelope에만 존재하고 swap/재조회 시
+  사라진다. 목록 표면에는 없다(`ComparisonListResponse` items = relation 행만 :138-152).
+  zero-row EmptyState 2번째 변형 문구는 envelope skips>0에 의존한다(:358-359).
+- **evidence deep-link 부재**: evidence id별 run 귀속은 비교 행에 포함되지 않는다(View
+  :305-308 + RelationCard :158-160 honest note) — Evidence Explorer 전환은 보류다.
+- **과거 행의 표면 하강**: superseded run pair의 행은 DB에 남지만(append-only, 삭제 없음)
+  latest-run resolution이 "현재 비교"를 정의한다(routes :378-382) — 재분석 → 재트리거
+  주기다.
+- **LLM 비결정성**: 시맨틱 계층 출력은 실행마다 달라질 수 있다 — schema 검증(schemas
+  :49-91) + evidence attribution 검증(validation :65-98) + threshold-gated derivation
+  (:375-430)이 방어선이다. 결정적 차원은 동일 입력에 불변이다(purity ruling :20-33).
+- **prompt_version gap**: 비교 프롬프트의 `PromptVersion` 표/DATA_MODEL :154-163은 정의되지
+  않았다 — `compare-v1` 상수 고정(prompts :36) + owner queue 기록(execution :43-51,
+  orchestration :164-166).
+- **제2 `OpenAIClient` 생성 지점**: trigger route(:304) — reevaluation 동일 등급 기록이다.
+  client pooling은 본 wave에서 다루지 않았다.
+- **stale 표면**: 저장소 목록 갱신 실패 시 이전 조회 결과를 표시한다(stale alert :274-279
+  — `role="alert"` honest labeling).
 
 ## 인용 출처
 
