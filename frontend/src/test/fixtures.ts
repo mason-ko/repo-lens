@@ -1,10 +1,15 @@
 /**
- * Shared test fixtures (Phase 1-4, Phase 2-2 clone, Phase 7-4). Contract-shaped
- * values for fetch-mock and render tests — only the builders the tests need
- * exist (ruling R-F6 item 5). Colocated under src/test/ by worker decision —
- * no test framework directory existed before this task.
+ * Shared test fixtures (Phase 1-4, Phase 2-2 clone, Phase 7-4, Phase 8-6).
+ * Contract-shaped values for fetch-mock and render tests — only the
+ * builders the tests need exist (ruling R-F6 item 5; the P8-6 comparison
+ * builders follow the same need-driven rule). Colocated under src/test/ by
+ * worker decision — no test framework directory existed before this task.
  */
 import type { AnalysisRunOut, RunFactOut } from '../api/analysis.ts'
+import type {
+  ComparisonRelationOut,
+  ComparisonSkipOut,
+} from '../api/comparison.ts'
 import type { DecisionOut } from '../api/decision.ts'
 import type { EvaluationOut, RecommendationOut } from '../api/evaluation.ts'
 import type { EvidenceOut, EvidenceValidateResponse } from '../api/evidence.ts'
@@ -195,6 +200,42 @@ export function makeLlmSettings(overrides: Partial<LlmSettingsOut> = {}): LlmSet
     llm_model: 'gpt-4o-mini',
     llm_base_url: 'http://127.0.0.1:11434/v1',
     llm_timeout_seconds: 120,
+    ...overrides,
+  }
+}
+
+/**
+ * A `ComparisonRelationOut` row (P8-5 contract shape — the 8 public
+ * fields; a PURPOSE_SIMILARITY row with an int score, the sanctioned-path
+ * shape). The evidence id matches the `makeEvaluation`/`makeEvidence`
+ * default (the citation chain stays coherent across fixtures); the target
+ * run id is a second run of the compared pair.
+ */
+export function makeComparisonRelation(
+  overrides: Partial<ComparisonRelationOut> = {},
+): ComparisonRelationOut {
+  return {
+    id: '00000000-0000-4000-8000-0000000000d1',
+    source_analysis_run_id: '00000000-0000-4000-8000-00000000000a',
+    target_analysis_run_id: '00000000-0000-4000-8000-00000000000f',
+    relation_type: 'PURPOSE_SIMILARITY',
+    similarity_score: 85,
+    explanation: '저장소 A와 저장소 B는 모두 로컬 우선 저장소 분석 도구로 목적이 유사합니다.',
+    evidence_ids: ['00000000-0000-4000-8000-0000000000e1'],
+    created_at: '2026-12-28T10:00:00Z',
+    ...overrides,
+  }
+}
+
+/**
+ * A `ComparisonSkipOut` row (P8-5 contract shape — relation_type + reason
+ * verbatim; the deferral records no row). The default is the grounding-
+ * precondition skip (the purpose dimension without citable evidence).
+ */
+export function makeComparisonSkip(overrides: Partial<ComparisonSkipOut> = {}): ComparisonSkipOut {
+  return {
+    relation_type: 'PURPOSE_SIMILARITY',
+    reason: 'no_citable_evidence',
     ...overrides,
   }
 }

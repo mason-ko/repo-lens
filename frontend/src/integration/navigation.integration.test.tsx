@@ -6,7 +6,9 @@
  * renderToStaticMarkup; this pins live nav clicks in the jsdom environment
  * (Dashboard → global nav '저장소' → Explorer), which exercises the
  * router's intercept + the shared ['repositories'] query key across the
- * two surfaces.
+ * two surfaces. Phase 8-6 extends the smoke with the fourth nav link
+ * (Dashboard → global nav '비교' → Comparison screen — the Flow C global
+ * surface); the existing smoke is unmodified.
  *
  * Infrastructure per the R-Y5 rulings: per-file docblock jsdom
  * environment, fresh QueryClient (retry: false), MemoryRouter, per-file
@@ -17,7 +19,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { jsonResponse } from '../test/fixtures.ts'
+import { jsonResponse, makeRepository } from '../test/fixtures.ts'
 import App from '../App.tsx'
 
 afterEach(() => {
@@ -57,5 +59,45 @@ describe('App navigation smoke', () => {
     await screen.findByRole('heading', { name: 'RepoLens', level: 1 })
     expect(screen.getByRole('button', { name: '동기화' })).toBeTruthy()
     await screen.findByText(/저장소가 없습니다/)
+  })
+
+  it('navigates from the Dashboard to the Comparison screen via the global nav (Phase 8-6)', async () => {
+    const repoB = makeRepository({
+      id: '00000000-0000-4000-8000-000000000002',
+      full_name: 'mason/repo-b',
+      name: 'repo-b',
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        // The Comparison screen's only query: GET /repositories (the
+        // shared key). Two repositories keep the selection panel real;
+        // the pair list query stays disabled (no selection yet).
+        if (url.endsWith('/repositories')) {
+          return jsonResponse(200, { items: [makeRepository(), repoB], count: 2 })
+        }
+        throw new Error(`unexpected fetch: ${url}`)
+      }),
+    )
+
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}
+      >
+        <MemoryRouter initialEntries={['/']}>
+          <App />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    // Dashboard first paint.
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 })
+
+    // Global nav → the Comparison screen (live client-side route change
+    // through the real AppShell NavLink — the fourth nav link).
+    fireEvent.click(screen.getByRole('link', { name: '비교' }))
+    await screen.findByRole('heading', { name: 'Comparison', level: 1 })
+    // The trigger button is screen chrome — renders in every state.
+    expect(screen.getByRole('button', { name: '비교 실행' })).toBeTruthy()
   })
 })

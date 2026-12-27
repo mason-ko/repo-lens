@@ -6,7 +6,11 @@
  * allowed was not needed). Phase 7-7: the Decision History placeholder was
  * replaced — every Phase 7 screen route now mounts a real screen (the
  * PlaceholderPage loop test is gone; the catch-all test pins that the 404
- * is the only remaining placeholder consumer).
+ * is the only remaining placeholder consumer). Phase 8-6: the Comparison
+ * route landed — the table now mounts 8 real screens + the catch-all and
+ * the nav carries the fourth global link (비교); the existing pins are
+ * unmodified (the three-link toContain assertions still hold) and the new
+ * pins extend them.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -90,6 +94,16 @@ describe('App route table', () => {
     expect(html).toContain('animate-pulse')
   })
 
+  it('mounts ComparisonPage at /comparisons (Phase 8-6 first paint)', () => {
+    const html = renderAt('/comparisons')
+    expect(html).toContain('Comparison')
+    expect(html).toContain('animate-pulse')
+    // The trigger button is screen chrome — renders in every state.
+    expect(html).toContain('>비교 실행</button>')
+    // The placeholder pending note is gone (the route is a real screen).
+    expect(html).not.toContain('후속 Phase 7 wave에서 구현 예정입니다.')
+  })
+
   it('renders the NotFound placeholder for an unmatched path', () => {
     const html = renderAt('/definitely-not-a-route')
     expect(html).toContain('페이지를 찾을 수 없습니다')
@@ -106,5 +120,11 @@ describe('App global nav', () => {
     expect(html).toContain('>저장소</a>')
     expect(html).toContain('href="/settings"')
     expect(html).toContain('>설정</a>')
+  })
+
+  it('renders the fourth global link (비교 — Phase 8-6, the Flow C surface)', () => {
+    const html = renderAt('/')
+    expect(html).toContain('href="/comparisons"')
+    expect(html).toContain('>비교</a>')
   })
 })

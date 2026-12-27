@@ -1,17 +1,22 @@
 /**
- * App shell (Phase 7-4, ruling R-F3; Phase 7-5/7-6/7-7 route wiring): owns
- * the route table (7 screens + catch-all) and the global layout (nav +
- * <Outlet/>). The repositories list moved from `/` to `/repositories`
- * (Repository Explorer); Dashboard and Repository Detail landed in P7-5;
- * Evaluation Review and Evidence Explorer landed in P7-6; Decision History
- * landed in P7-7 — all seven Phase 7 screens (DEVELOPMENT_PLAN :180-186)
- * are real, and the shared PlaceholderPage now serves only the 404
- * catch-all.
- * The nav carries only the three global links (대시보드/저장소/설정) —
+ * App shell (Phase 7-4, ruling R-F3; Phase 7-5/7-6/7-7 route wiring;
+ * Phase 8-6 Comparison route): owns the route table (8 screens +
+ * catch-all) and the global layout (nav + <Outlet/>). The repositories
+ * list moved from `/` to `/repositories` (Repository Explorer); Dashboard
+ * and Repository Detail landed in P7-5; Evaluation Review and Evidence
+ * Explorer landed in P7-6; Decision History landed in P7-7 — all seven
+ * Phase 7 screens (DEVELOPMENT_PLAN :180-186) are real; Comparison landed
+ * in P8-6 (Flow C, the eighth screen — a global-level surface per
+ * ARCHITECTURE §9, not a Repository Detail sub-screen), and the shared
+ * PlaceholderPage now serves only the 404 catch-all.
+ * The nav carries the four global links (대시보드/저장소/설정/비교) —
  * the repository/run-scoped routes live outside the global nav (no dead
- * links are invented). Nav labels are Korean per the ruling.
+ * links are invented). Nav labels are Korean per the ruling; the 비교
+ * label is the Korean rendering of the ARCHITECTURE "Comparisons"
+ * vocabulary (worker decision, recorded in the Phase 8-6 report).
  */
 import { NavLink, Outlet, Route, Routes } from 'react-router'
+import ComparisonPage from './pages/ComparisonPage.tsx'
 import DashboardPage from './pages/DashboardPage.tsx'
 import DecisionHistoryPage from './pages/DecisionHistoryPage.tsx'
 import EvaluationReviewPage from './pages/EvaluationReviewPage.tsx'
@@ -25,6 +30,7 @@ const NAV_LINKS = [
   { to: '/', label: '대시보드' },
   { to: '/repositories', label: '저장소' },
   { to: '/settings', label: '설정' },
+  { to: '/comparisons', label: '비교' },
 ] as const
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
@@ -61,6 +67,7 @@ function App() {
         <Route path="/analysis-runs/:runId/evaluation" element={<EvaluationReviewPage />} />
         <Route path="/analysis-runs/:runId/evidence" element={<EvidenceExplorerPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/comparisons" element={<ComparisonPage />} />
         <Route
           path="*"
           element={

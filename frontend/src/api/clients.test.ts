@@ -1,11 +1,12 @@
 /**
  * Phase 7-4: the five Phase 7 API client modules (analysis / evaluation /
- * decision / reevaluation / settings — ruling R-F2). Pins each fetch
- * function's path/method/body and response parsing against the backend
- * router contracts (fetch-mock based, mirroring repositories.test.ts —
- * no backend, no network). The contract blocks live in each module's
- * docstring (ported from the backend routers); these tests pin the
- * client surface against them.
+ * decision / reevaluation / settings — ruling R-F2); Phase 8-6 adds the
+ * comparison client (the Flow C surface — the sixth pinned client). Pins
+ * each fetch function's path/method/body and response parsing against the
+ * backend router contracts (fetch-mock based, mirroring
+ * repositories.test.ts — no backend, no network). The contract blocks live
+ * in each module's docstring (ported from the backend routers); these
+ * tests pin the client surface against them.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiBaseUrl } from '../config.ts'
@@ -15,12 +16,15 @@ import {
   listAnalysisRuns,
   listRunFacts,
 } from './analysis.ts'
+import { listComparisons, triggerComparison } from './comparison.ts'
 import { getRecommendation, listEvaluations, postImprovementSpec } from './evaluation.ts'
 import { getCurrentDecision, listDecisionHistory, recordDecision } from './decision.ts'
 import { triggerReevaluation } from './reevaluation.ts'
 import { getLlmSettings } from './settings.ts'
 import {
   makeAnalysisRun,
+  makeComparisonRelation,
+  makeComparisonSkip,
   makeDecision,
   makeEvaluation,
   makeLlmSettings,
@@ -204,5 +208,49 @@ describe('settings client (P7-3 contract)', () => {
     expect(result.llm_enabled).toBe(true)
     expect(result.llm_timeout_seconds).toBe(120)
     expect(fetchMock).toHaveBeenCalledWith(`${apiBaseUrl}/settings/llm`, undefined)
+  })
+})
+
+describe('comparison client (P8-5 contract)', () => {
+  const REPO_B_ID = '00000000-0000-4000-8000-000000000002'
+
+  it('triggerComparison POSTs the pair body and parses the relations+skips envelope', async () => {
+    const body = {
+      relations: [makeComparisonRelation()],
+      skips: [makeComparisonSkip()],
+    }
+    const fetchMock = stubFetch(() => jsonResponse(200, body))
+    const trigger = { repository_a_id: REPO_ID, repository_b_id: REPO_B_ID }
+
+    const result = await triggerComparison(trigger)
+
+    expect(result).toEqual(body)
+    expect(fetchMock).toHaveBeenCalledWith(`${apiBaseUrl}/comparisons`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(trigger),
+    })
+  })
+
+  it('listComparisons GETs /comparisons with both required query ids (fixed a-then-b order)', async () => {
+    const list = { items: [makeComparisonRelation()], count: 1 }
+    const fetchMock = stubFetch(() => jsonResponse(200, list))
+
+    const result = await listComparisons(REPO_ID, REPO_B_ID)
+
+    expect(result).toEqual(list)
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${apiBaseUrl}/comparisons?repository_a_id=${REPO_ID}&repository_b_id=${REPO_B_ID}`,
+      undefined,
+    )
+  })
+
+  it('listComparisons resolves the honest 200 empty list (a side without a comparable run)', async () => {
+    stubFetch(() => jsonResponse(200, { items: [], count: 0 }))
+
+    const result = await listComparisons(REPO_ID, REPO_B_ID)
+
+    // An empty pair list is a 200 state, not a 404/409 ("결측은 부정 사실 아님").
+    expect(result).toEqual({ items: [], count: 0 })
   })
 })
