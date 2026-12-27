@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P8-1 (in progress)
-- **Dispatch ID (runtime hint, machine-local):** ctx_9a1b814bc81f
-- **Title:** Phase 8-1: RepositoryRelation 도메인 모델 + 마이그레이션 (comparison 도메인 토대)
-- **Role:** implementer (backend 도메인 wave — application/api/frontend 무접촉)
-- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p8-1-relation-domain.md`)
-- **Acceptance criteria:** RepositoryRelation 모델 DATA_MODEL :139-152 필드별 대응 + RELATION_TYPES 4값 verbatim 독립 상수 + validate -> str quoting; UNIQUE `uq_repository_relations_pair_type_key` + Index source; similarity_score nullable Integer(NULL=미판정)/explanation Text NOT NULL/bare FK×2 no-cascade/relationship() 0/CHECK 0; 마이그레이션 down_revision `f24cf6cbae63` 단일 head + round trip 독립 2회; tests/test_comparison_models.py green — baseline 731+4+신규 정밀 일치; backend 커맨드 계약 4종 exit 0 + frontend 무접촉 diff 증명; DATA_MODEL/application/api 무수정; 오염 스캔 0 hit + 양성 대조; ruling 6건+관측 기록(오너 검토 요청 등급)
-- **Relevant context:** P6-1 템플릿(domain/recommendation/models.py — docstring 대응표/독립 상수/네이밍 선례), Phase 8 wave 계획 8건은 STATE.md Active work, ruling 선기록 6건(쌍 정규화 앱 계층/프리체크 silent overwrite 금지/저장소 수준 관측 R-Y8.3 등급/자기 쌍 가드+언어 전용 금지 P8-2/P8-4 이관/index 최소 선택), 오염 스캔 규율(python codepoint 스캔 + 양성 대조 chr() 픽스처 — literal range 패턴은 Cyrillic/Vietnamese 범위 함정 주의), Phase 7 체크포인트 완료(a090828 + CI green)
-- **Report:** `.orca/state/reports/task_3a49fccb3c3e-implementer.md` 예정 (ruling 반영 기록 + round trip 근거 2회 + 카운트 정밀 + 오염/양성 대조 증명 필수)
+- **Task ID (runtime hint, machine-local):** P8-2 (in progress)
+- **Dispatch ID (runtime hint, machine-local):** ctx_a369eb7c0683
+- **Title:** Phase 8-2: 결정론적 비교 정책 — 기술 스택/의존성/구조 (순수 함수 — LLM/영속화 없음)
+- **Role:** implementer (application 비교 정책 wave — domain/api/frontend/migration 무접촉)
+- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p8-2-deterministic-comparison.md`)
+- **Acceptance criteria:** `application/comparison/` 순수 정책 — LLM/DB/영속화/로깅 0 (import grep 증명); TECH_STACK_SIMILARITY(언어 Jaccard+의존성 Jaccard 하위 신호 평균)+STRUCTURE_SIMILARITY(symlink paths+디렉터리 프로필); PRESENT-only 집합/UNKNOWN 제외/round 0-100 fast-fail/NULL≠0; 스킵 3종+사유 코드 verbatim(행 미기록=보류); Evidence 인용(category 매핑+VALID 필터+귀속 검증+상한 ruling+근거 0→스킵); truncated/unparseable 정직 공개; 테스트 green — 742+4+신규 정밀 일치; backend 커맨드 계약 4종 exit 0; 오염 python 스캔 0+양성 대조; ruling 상수 보고서 기록(오너 등급)+P8-4 handoff 노트
+- **Relevant context:** P6-3 순수 정책 선례(테스트 입력 구성 관행 실측 후 미러), evidence_issuance decision 3 coverage 보장(같은 run+category Evidence ≥1행), P8-1 handoff (3)(4) 소유/(1)(2)(5)(6) 이관, Fact 값 형태 실측(analysis_orchestration :280-320), 오염 스캔 권위 도구 = python codepoint 스캐너(literal Grep range 패턴 함정), 스펙 사전 스캔 8 hit 적발·정정 선례
+- **Report:** `.orca/state/reports/task_23607b226076-implementer.md` 예정 (ruling 상수 실제 값 표 + 스킵 사유 코드 + Evidence 상한 실측 근거 + P8-4 handoff struct 스키마 필수)
 
 The Coordinator updates this file when a task becomes active and clears it when the task is
 complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
