@@ -31,6 +31,7 @@
 - [데이터 모델](docs/DATA_MODEL.md)
 - [개발 계획](docs/DEVELOPMENT_PLAN.md)
 - [개발 실행 문서](docs/DEVELOPMENT.md)
+- [온보딩 가이드](docs/ONBOARDING.md) — 설치·실행 / GitHub 연결 / 로컬 LLM 설정 / 테스트와 Fixture
 - [Agent 개발 규칙](AGENTS.md)
 - [구현 작업 프롬프트](prompts/IMPLEMENTATION_WORKFLOW.md)
 
@@ -57,7 +58,13 @@ MVP는 저장소 수집, 정적 분석, 근거 관리, AI 평가, 추천 검토,
 ## 개발 퀵스타트
 
 저장소 클론 이후의 전체 부트스트랩·실행·검증 절차는 [개발 실행 문서](docs/DEVELOPMENT.md)를
-참조합니다. 요약(Windows 관측 기준, cwd 표기 포함 — 모든 명령은 명령 계약 및 보고서 인용):
+참조합니다. 신규 사용자 온보딩(이 도구가 무엇인가 / GitHub 연결 / 로컬 LLM 설정 / 테스트와
+Fixture)은 [온보딩 가이드](docs/ONBOARDING.md)를 참조합니다. 요약(Windows 관측 기준, cwd 표기
+포함 — 모든 명령은 명령 계약 및 보고서 인용. Linux/macOS 절차는 온보딩 가이드 §2.4에서 도출
+절차(관측 아님)로 문서화):
+
+선행 조건: Python 3.13.x(Windows는 `py -3.13` 런처), Node.js 26 LTS, Git CLI —
+[개발 실행 문서](docs/DEVELOPMENT.md) §요구 환경 참조.
 
 1. 환경 파일 복사: 루트 `.env.example` → `.env`, `frontend/.env.example` → `frontend/.env`
    (`.env`는 gitignore 대상)
@@ -74,6 +81,12 @@ MVP는 저장소 수집, 정적 분석, 근거 관리, AI 평가, 추천 검토,
    버튼 또는 `POST /repositories/sync`로 동기화 — `docs/DEVELOPMENT.md` §8 참조
 8. Phase 2(로컬 클론·업데이트): 저장소 목록에서 선택 후 클론 버튼 또는
    `POST /repositories/clone`으로 클론·업데이트 — `docs/DEVELOPMENT.md` §9 참조
+
+참고:
+- 7-8단계의 `GITHUB_TOKEN` 설정 절차와 읽기 전용 경계(MVP는 GitHub 쓰기 작업 금지 — 토큰은
+  동기화/클론 읽기에만 사용)는 [온보딩 가이드](docs/ONBOARDING.md) §3에 문서화되어 있다.
+- 평가·비교 트리거(재평가 트리거/비교)는 로컬 LLM 설정이 별도로 필요하다 — 기본 비활성이며
+  비활성 상태에서 트리거하면 409 fixed 메시지를 반환한다. 상세는 온보딩 가이드 §4.
 
 ## 기술 스택 초안
 
