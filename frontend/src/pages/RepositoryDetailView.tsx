@@ -2,13 +2,14 @@
  * Presentational repository detail view (Phase 7-5, ruling R-D3/R-D4).
  *
  * The operations hub: repository info (RepositoryOut display fields — no
- * `local_path`, per the contract), the analysis runs list (service order
- * `(started_at, id)` DESC passthrough — no client re-sorting), the selected
- * run's inline detail panel (11 fields) + facts table, and the
- * re-evaluation trigger (R-D4). Props-driven so the UI states are
- * render-testable without a DOM; run selection state is owned by the page
- * (the view receives it). The shared StateViews components carry the
- * loading/empty/error presentation.
+ * `local_path`, per the contract) + the repository-scoped Decision History
+ * link in the info-panel area (R-X3 corrected ruling — the route param is
+ * the href source), the analysis runs list (service order `(started_at, id)`
+ * DESC passthrough — no client re-sorting), the selected run's inline detail
+ * panel (11 fields) + facts table, and the re-evaluation trigger (R-D4).
+ * Props-driven so the UI states are render-testable without a DOM; run
+ * selection state is owned by the page (the view receives it). The shared
+ * StateViews components carry the loading/empty/error presentation.
  *
  * Availability discipline (§7.4 decision 3): fact badges never render
  * UNKNOWN as absence — see `detailHelpers.availabilityBadge`. Fact values
@@ -27,6 +28,7 @@ import type {
 import type { RepositoryOut } from '../api/repositories.ts'
 import type { ReevaluationResponse } from '../api/reevaluation.ts'
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews.tsx'
+import { decisionHistoryHref } from './decisionHistoryHelpers.ts'
 import {
   availabilityBadge,
   describeTriggerError,
@@ -411,6 +413,19 @@ export function RepositoryDetailView({
                 </p>
               )}
               <RepositoryInfoPanel data={data} />
+              {/* R-X3 (corrected ruling, (c)): the repository-scoped
+                  Decision History entry — the route param is the href
+                  source (no extra query); the runs section keeps its
+                  per-run links only. */}
+              <p className="mt-3 text-sm text-gray-600">
+                <Link
+                  to={decisionHistoryHref(repositoryId)}
+                  className="font-medium text-gray-900 hover:underline"
+                >
+                  결정 이력
+                </Link>{' '}
+                — 이 저장소의 최종 분류 결정 기록
+              </p>
             </>
           ) : null}
 

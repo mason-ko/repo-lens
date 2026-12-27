@@ -1,13 +1,16 @@
 /**
- * Phase 7-6 (R-E2/R-E6 item 2): evaluation review view render tests via
- * react-dom/server (no DOM, no testing-library — project convention).
- * Covers the four UI states (loading/error/empty/loaded), the score 보류
- * discipline (null renders "보류", never 0; a real 0 renders 0), the
- * reasoning exposure, the criterion→Evidence highlight links, the honest
- * empty-evidence_ids state, and the recommendation panel (including the
- * 200+null "추천 미생성" honest state — not an error). Renders inside
- * MemoryRouter — the view carries react-router `Link`s (the evidence
- * links).
+ * Phase 7-6 (R-E2/R-E6 item 2) + Phase 7-7 (R-X2 Flow D extension):
+ * evaluation review view render tests via react-dom/server (no DOM, no
+ * testing-library — project convention). Covers the four UI states
+ * (loading/error/empty/loaded), the score 보류 discipline (null renders
+ * "보류", never 0; a real 0 renders 0), the reasoning exposure, the
+ * criterion→Evidence highlight links, the honest empty-evidence_ids
+ * state, the recommendation panel (including the 200+null "추천 미생성"
+ * honest state — not an error), and the Flow D spec actions (generate
+ * button visibility branch, raw-markdown pre display, copy button +
+ * feedback lines, the 409 fixed-message verbatim + guidance, pending
+ * disabled). Renders inside MemoryRouter — the view carries react-router
+ * `Link`s (the evidence links).
  */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -25,9 +28,36 @@ const evaluation = makeEvaluation()
 const evaluationList = { items: [evaluation], count: 1 }
 const recommendation = makeRecommendation()
 
+/**
+ * A realistic FR-11 spec markdown (the backend generator's section order
+ * and weak-row line shape — the raw text stays observable in the pre
+ * block, no rendering library).
+ */
+const specMarkdown = [
+  '# 개선 작업 명세서 — mason/repo-lens',
+  '',
+  '- 생성 출처: RepoLens 결정적 정책',
+  '- 생성 경고: AI 파생 초안 — 사용자 검토 필요',
+  '',
+  '## 개선 목표',
+  '',
+  '- documentation: 현재 score 45 — 60 이상 상승 방향',
+  '',
+  '## 관련 근거',
+  '',
+  '## 작업 범위',
+  '',
+  '## 금지 사항',
+  '',
+  '## 기대 결과',
+  '',
+  '## 완료 조건',
+].join('\n')
+
 function viewProps(overrides: Partial<EvaluationReviewViewProps> = {}): EvaluationReviewViewProps {
   return {
     runId,
+    repositoryId: null,
     isLoading: false,
     error: null,
     evaluations: null,
@@ -36,6 +66,12 @@ function viewProps(overrides: Partial<EvaluationReviewViewProps> = {}): Evaluati
     recommendationError: null,
     recommendation: null,
     onRetryRecommendation: () => {},
+    isSpecPending: false,
+    specMarkdown: null,
+    specFailure: null,
+    copyFeedback: null,
+    onGenerateSpec: () => {},
+    onCopySpec: () => {},
     ...overrides,
   }
 }
@@ -99,8 +135,10 @@ describe('EvaluationReviewView evaluation rows', () => {
     // criterion-Evidence 연결 (:193) — highlight-parameter links per id.
     expect(html).toContain(`href="/analysis-runs/${runId}/evidence?evidence=${evidenceIdOne}"`)
     expect(html).toContain(`href="/analysis-runs/${runId}/evidence?evidence=${evidenceIdTwo}"`)
-    // No spec generation/copy button (Flow D is P7-7).
-    expect(html).not.toContain('명세서')
+    // The Flow D spec button now exists (P7-6 pinned its absence; P7-7
+    // ruling R-X2 owns the generate/copy surface — the recommendation is
+    // non-null here, so the button renders).
+    expect(html).toContain('>개선 명세서 생성</button>')
   })
 
   it('renders a null score as 보류 — never as 0 — while a real 0 stays a score', () => {
@@ -172,5 +210,117 @@ describe('EvaluationReviewView recommendation panel', () => {
     expect(html).toContain('다시 시도')
     // The error takes precedence over the absence presentation.
     expect(html).not.toContain('추천 미생성')
+  })
+})
+
+describe('EvaluationReviewView cross-navigation link (R-X3 corrected)', () => {
+  const repoId = '00000000-0000-4000-8000-000000000001'
+
+  it('shows the Decision History link once the run-detail join resolves — regardless of the recommendation', () => {
+    const withJoin = render({ evaluations: evaluationList, recommendation, repositoryId: repoId })
+    expect(withJoin).toContain(`href="/repositories/${repoId}/decisions"`)
+    expect(withJoin).toContain('>결정 이력</a>')
+
+    // The corrected ruling: a direct decision is valid WITHOUT a
+    // recommendation — the link shows in the 미생성 state too (the Flow D
+    // spec button keeps its recommendation-non-null condition separately).
+    const noRecommendation = render({
+      evaluations: evaluationList,
+      recommendation: null,
+      repositoryId: repoId,
+    })
+    expect(noRecommendation).toContain('추천 미생성')
+    expect(noRecommendation).toContain(`href="/repositories/${repoId}/decisions"`)
+    expect(noRecommendation).not.toContain('개선 명세서 생성')
+  })
+
+  it('hides the link while the run-detail query is pending or failed (silent degradation)', () => {
+    // repositoryId null = the join has not resolved (pending/failed) — the
+    // auxiliary link hides with no error UI of its own.
+    const html = render({ evaluations: evaluationList, recommendation })
+    expect(html).not.toContain('/decisions"')
+  })
+})
+
+describe('EvaluationReviewView Flow D spec actions (R-X2)', () => {
+  it('shows the generate button only with a recommendation (absent in the 미생성 state)', () => {
+    const withRecommendation = render({ evaluations: evaluationList, recommendation })
+    expect(withRecommendation).toContain('>개선 명세서 생성</button>')
+
+    // The absence state carries no spec actions (the button is the
+    // recommendation-panel surface — R-X2 "non-null일 때만").
+    const absent = render({ evaluations: evaluationList, recommendation: null })
+    expect(absent).toContain('추천 미생성')
+    expect(absent).not.toContain('개선 명세서 생성')
+    expect(absent).not.toContain('>복사</button>')
+  })
+
+  it('disables the generate button while the spec mutation is pending', () => {
+    const html = render({
+      evaluations: evaluationList,
+      recommendation,
+      isSpecPending: true,
+    })
+    expect(html).toContain('>명세서 생성 중…</button>')
+    expect(html).toContain('disabled=""')
+  })
+
+  it('renders the generated spec as raw markdown in a mono pre block with the copy button', () => {
+    const html = render({
+      evaluations: evaluationList,
+      recommendation,
+      specMarkdown,
+    })
+    // The copy deliverable IS raw markdown — FR-11 headings observable in
+    // the source text (no rendering library, per R-X2).
+    expect(html).toContain('<pre')
+    expect(html).toContain('font-mono')
+    expect(html).toContain('# 개선 작업 명세서 — mason/repo-lens')
+    for (const heading of ['## 개선 목표', '## 관련 근거', '## 작업 범위', '## 금지 사항', '## 기대 결과', '## 완료 조건']) {
+      expect(html).toContain(heading)
+    }
+    // The copy button (Flow D step 3) + the boundary note (step 4).
+    expect(html).toContain('>복사</button>')
+    expect(html).toContain('RepoLens는 코드를 수정하지 않습니다')
+  })
+
+  it('shows the 409 fixed message verbatim with the recommendation-state guidance', () => {
+    const html = render({
+      evaluations: evaluationList,
+      recommendation,
+      specFailure: new ApiRequestError(
+        409,
+        'HTTP_409',
+        'improvement spec cannot be generated for this run',
+        null,
+      ),
+    })
+    expect(html).toContain('improvement spec cannot be generated for this run')
+    expect(html).toContain('이 run에서는 생성할 수 없습니다 — 추천 상태를 확인하세요.')
+    expect(html).toContain('role="alert"')
+    // The single fixed message forbids inventing refusal-reason
+    // distinctions — no per-cause wording is added.
+    expect(html).not.toContain('IMPROVE 아님')
+    expect(html).not.toContain('evaluations 비어')
+  })
+
+  it('renders the copy feedback lines (copied status / unsupported fallback)', () => {
+    const copied = render({
+      evaluations: evaluationList,
+      recommendation,
+      specMarkdown,
+      copyFeedback: 'copied',
+    })
+    expect(copied).toContain('명세서를 클립보드에 복사했습니다')
+    expect(copied).toContain('role="status"')
+
+    const fallback = render({
+      evaluations: evaluationList,
+      recommendation,
+      specMarkdown,
+      copyFeedback: 'fallback',
+    })
+    expect(fallback).toContain('클립보드 복사를 사용할 수 없습니다')
+    expect(fallback).toContain('직접 선택해 복사하세요')
   })
 })

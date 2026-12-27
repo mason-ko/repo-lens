@@ -1,18 +1,23 @@
 /**
- * Pure helpers for the Evaluation Review screen (Phase 7-6, ruling R-E2).
+ * Pure helpers for the Evaluation Review screen (Phase 7-6, ruling R-E2;
+ * Phase 7-7 Flow D extension, ruling R-X2).
  *
  * The score badge carries the 보류 discipline: a null score is a deferred
  * judgement ("보류"), never substituted with zero (the P7-2 contract /
  * DATA_MODEL :102 — NULL is not a 0-point evaluation). Confidence and
  * recommended-category badges use the wire vocabulary as the label
  * (passthrough, no translation invention — the detailHelpers convention).
- * Kept separate from the view for DOM-free unit testing (convention).
+ * `describeSpecError` maps the improvement-spec generation failure the
+ * same way `describeTriggerError` maps the re-evaluation failure (the
+ * fixed-message-verbatim + guidance-kind convention). Kept separate from
+ * the view for DOM-free unit testing (convention).
  */
 import type {
   EvaluationConfidence,
   RecommendedCategory,
   RecommendationConfidence,
 } from '../api/evaluation.ts'
+import { ApiRequestError } from '../api/http.ts'
 
 /** Badge presentation for one wire-vocabulary token (label + Tailwind classes). */
 export interface ReviewBadge {
@@ -78,4 +83,42 @@ export function recommendedCategoryBadge(category: RecommendedCategory): ReviewB
  */
 export function evidenceExplorerHref(runId: string, evidenceId: string): string {
   return `/analysis-runs/${runId}/evidence?evidence=${evidenceId}`
+}
+
+/** How the improvement-spec generation failure should be presented. */
+export type SpecFailureKind = 'conflict' | 'other'
+
+/** Presentable spec failure: the verbatim backend message + guidance kind. */
+export interface SpecFailureDisplay {
+  message: string
+  kind: SpecFailureKind
+}
+
+/**
+ * Clipboard copy feedback for the generated spec (R-X2 — page-owned local
+ * state): "copied" after a successful `navigator.clipboard.writeText`,
+ * "fallback" when the clipboard is unavailable or the write was rejected
+ * (the guidance then points at manual text selection).
+ */
+export type SpecCopyFeedback = 'copied' | 'fallback'
+
+const GENERIC_SPEC_FAILURE = '명세서 생성 중 알 수 없는 오류가 발생했습니다.'
+
+/**
+ * Map a spec-generation failure to its presentation (R-X2):
+ * - 409 → kind 'conflict': the single fixed message verbatim
+ *   ("improvement spec cannot be generated for this run") + the guidance
+ *   that this run cannot generate a spec — check the recommendation state.
+ *   The refusal cause is never reflected, and the single fixed message
+ *   forbids inventing refusal-reason distinctions (no per-cause wording).
+ * - other statuses / non-ApiRequestError → kind 'other': the message
+ *   verbatim (or a generic fallback), with NO guidance (no cause is
+ *   documented beyond the fixed messages).
+ */
+export function describeSpecError(error: unknown): SpecFailureDisplay {
+  if (error instanceof ApiRequestError) {
+    const kind: SpecFailureKind = error.status === 409 ? 'conflict' : 'other'
+    return { message: error.message || GENERIC_SPEC_FAILURE, kind }
+  }
+  return { message: GENERIC_SPEC_FAILURE, kind: 'other' }
 }

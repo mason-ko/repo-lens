@@ -4,10 +4,11 @@
  * Covers the four UI states (loading/error/empty runs/loaded), the
  * runs-list error state, the trigger states (loading disabled / 409 gate
  * verbatim + Settings link / 502 idempotent-retry note / FAILED-run honest
- * summary), and run selection (the 11-field detail panel + facts table with
- * the §7.4 availability badge vocabulary). Renders inside MemoryRouter —
- * the view carries react-router `Link`s (per-run P7-6 links, Settings gate
- * guidance).
+ * summary), run selection (the 11-field detail panel + facts table with
+ * the §7.4 availability badge vocabulary), and the repository-scoped
+ * Decision History link (P7-7, R-X3 corrected ruling). Renders inside
+ * MemoryRouter — the view carries react-router `Link`s (per-run P7-6
+ * links, Settings gate guidance, the Decision History link).
  */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -160,6 +161,17 @@ describe('RepositoryDetailView loaded content', () => {
     expect(html).toContain(`href="/analysis-runs/${failedRun.id}/evaluation"`)
     expect(html).toContain('Evaluation Review')
     expect(html).toContain('Evidence Explorer')
+  })
+
+  it('renders the repository-scoped Decision History link in the info-panel area (R-X3 corrected)', () => {
+    const html = render({ data: repo, runs: runsData })
+    // The href source is the route param (no extra query — the ruling).
+    expect(html).toContain(`href="/repositories/${repo.id}/decisions"`)
+    expect(html).toContain('>결정 이력</a>')
+
+    // Hidden until the detail resolves (the info-panel area is its home).
+    const loading = render({ isLoading: true })
+    expect(loading).not.toContain('/decisions"')
   })
 })
 

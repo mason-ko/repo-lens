@@ -1,13 +1,17 @@
 /**
- * Phase 7-6 (R-E2/R-E6 item 5): evaluation review pure helper tests — the
- * score 보류 discipline (null is the deferred-judgement vocabulary, never
- * 0; a real 0 is a legitimate score), the confidence/recommended-category
- * badge wire-vocabulary mapping, and the criterion→Evidence highlight link
- * builder.
+ * Phase 7-6 (R-E2/R-E6 item 5) + Phase 7-7 (R-X2): evaluation review pure
+ * helper tests — the score 보류 discipline (null is the deferred-judgement
+ * vocabulary, never 0; a real 0 is a legitimate score), the
+ * confidence/recommended-category badge wire-vocabulary mapping, the
+ * criterion→Evidence highlight link builder, and the Flow D spec-failure
+ * mapping (the describeTriggerError convention — fixed message verbatim +
+ * guidance kind).
  */
 import { describe, expect, it } from 'vitest'
+import { ApiRequestError } from '../api/http.ts'
 import {
   confidenceBadge,
+  describeSpecError,
   evidenceExplorerHref,
   recommendedCategoryBadge,
   scoreBadge,
@@ -69,5 +73,35 @@ describe('evidenceExplorerHref (R-E2 criterion-Evidence 연결)', () => {
     expect(evidenceExplorerHref(RUN_ID, EVIDENCE_ID)).toBe(
       `/analysis-runs/${RUN_ID}/evidence?evidence=${EVIDENCE_ID}`,
     )
+  })
+})
+
+describe('describeSpecError (R-X2 Flow D — fixed message verbatim)', () => {
+  it('keeps the 409 fixed message verbatim with the conflict kind', () => {
+    expect(
+      describeSpecError(
+        new ApiRequestError(
+          409,
+          'HTTP_409',
+          'improvement spec cannot be generated for this run',
+          null,
+        ),
+      ),
+    ).toEqual({
+      kind: 'conflict',
+      message: 'improvement spec cannot be generated for this run',
+    })
+  })
+
+  it('maps other statuses / non-Api errors to the generic other kind', () => {
+    const notFound = describeSpecError(
+      new ApiRequestError(404, 'HTTP_404', 'analysis run not found', null),
+    )
+    expect(notFound.kind).toBe('other')
+    expect(notFound.message).toBe('analysis run not found')
+
+    const generic = describeSpecError(new Error('boom'))
+    expect(generic.kind).toBe('other')
+    expect(generic.message).toBe('명세서 생성 중 알 수 없는 오류가 발생했습니다.')
   })
 })

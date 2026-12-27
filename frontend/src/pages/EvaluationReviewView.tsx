@@ -1,5 +1,6 @@
 /**
- * Presentational evaluation review view (Phase 7-6, ruling R-E2).
+ * Presentational evaluation review view (Phase 7-6, ruling R-E2; Phase
+ * 7-7 Flow D extension, ruling R-X2).
  *
  * The review surface (DEVELOPMENT_PLAN Phase 7 완료 조건 :199 "추천 근거를
  * UI에서 확인 가능"): the evaluation rows (criterion verbatim, score badge
@@ -7,10 +8,25 @@
  * full reasoning, limitations/missing_information lists, evidence_ids as
  * Evidence Explorer links with the `?evidence=` highlight parameter) +
  * the recommendation panel (category/confidence badges, summary +
- * rationale, run reference — no spec generation/copy button; Flow D is
- * P7-7). Props-driven so the UI states are render-testable without a DOM;
- * the shared StateViews components carry the loading/empty/error
- * presentation.
+ * rationale, run reference — and, since P7-7, the Flow D improvement-spec
+ * actions: generate button / raw-markdown pre block / copy button).
+ * Props-driven so the UI states are render-testable without a DOM; the
+ * shared StateViews components carry the loading/empty/error presentation.
+ *
+ * Flow D discipline (R-X2 / PRD :57-61): the screen displays and copies
+ * the spec only — it never executes the spec content and has no code-
+ * modification path (step 4 — "RepoLens 자체는 코드는 수정하지 않습니다");
+ * the markdown is untrusted data rendered as plain React text in a mono
+ * pre block (no markdown rendering library; the FR-11 section headings
+ * stay observable in the raw text).
+ *
+ * Cross-navigation (R-X3 as corrected by the P7-7 ruling): the header
+ * carries the Decision History link built from the run-detail join
+ * (`repositoryId` = AnalysisRunOut.repository_id — the link shows
+ * REGARDLESS of the recommendation state, because a direct decision is
+ * valid without one). While the run-detail query is pending or failed the
+ * link simply hides — an auxiliary element degrades silently, with no
+ * error UI of its own.
  *
  * Honesty discipline: the recommendation's absence is a separate honest
  * state ("추천 미생성" — a 200+null contract state, not an error), and an
@@ -29,16 +45,25 @@ import type {
 } from '../api/evaluation.ts'
 import { EmptyState, ErrorState, LoadingState } from '../components/StateViews.tsx'
 import { formatDate } from './repositoriesHelpers.ts'
+import { decisionHistoryHref } from './decisionHistoryHelpers.ts'
 import {
   confidenceBadge,
+  describeSpecError,
   evidenceExplorerHref,
   recommendedCategoryBadge,
   scoreBadge,
+  type SpecCopyFeedback,
 } from './evaluationReviewHelpers.ts'
 
 export interface EvaluationReviewViewProps {
   /** Route param — shown as the run reference in the header. */
   runId: string
+  /**
+   * Run-detail join (R-X3 corrected) — AnalysisRunOut.repository_id for the
+   * Decision History link; null while the run-detail query is pending or
+   * failed (the link hides — silent degradation, no error UI).
+   */
+  repositoryId: string | null
   /** Evaluations query in flight (no data yet). */
   isLoading: boolean
   /** Evaluations query error (null when none). */
@@ -55,6 +80,18 @@ export interface EvaluationReviewViewProps {
   recommendation: RecommendationOut | null
   /** Retry the failed recommendation query. */
   onRetryRecommendation: () => void
+  /** Spec generation mutation in flight (button disabled — R-X2). */
+  isSpecPending: boolean
+  /** Last successful spec markdown (null when never generated here) — Flow D. */
+  specMarkdown: string | null
+  /** Last spec generation failure (the 409 fixed-message verbatim path). */
+  specFailure: unknown
+  /** Clipboard copy feedback (page-owned local state; null = none yet). */
+  copyFeedback: SpecCopyFeedback | null
+  /** Generate the improvement spec for this run (Flow D step 2). */
+  onGenerateSpec: () => void
+  /** Copy the generated spec markdown (Flow D step 3 — page wiring). */
+  onCopySpec: () => void
 }
 
 function ScoreBadge({ score }: { score: number | null }) {
@@ -144,12 +181,38 @@ function EvaluationRow({ evaluation, runId }: { evaluation: EvaluationOut; runId
 /**
  * The recommendation panel — category badge (6-value wire vocabulary) +
  * confidence badge + summary/rationale (the recommendation's reasoning
- * text) + the analysis run reference. No spec generation/copy button
- * (Flow D is P7-7).
+ * text) + the analysis run reference + the Flow D improvement-spec actions
+ * (R-X2): the generate button (shown with the recommendation — the 409
+ * refusal is the honest response path for non-generatable runs), the raw
+ * markdown pre block (mono — no rendering library; the copy deliverable
+ * IS raw markdown), the copy button (the page wires the clipboard), and
+ * the failure/copy-feedback lines. The panel renders only for a
+ * non-null recommendation, so the spec actions never appear in the
+ * "추천 미생성" state.
+ *
+ * Flow D step 4 discipline: display/copy only — no execution of the spec
+ * content and no code-modification path exists on this screen.
  */
-function RecommendationPanel({ recommendation }: { recommendation: RecommendationOut }) {
+function RecommendationPanel({
+  recommendation,
+  isSpecPending,
+  specMarkdown,
+  specFailure,
+  copyFeedback,
+  onGenerateSpec,
+  onCopySpec,
+}: {
+  recommendation: RecommendationOut
+  isSpecPending: boolean
+  specMarkdown: string | null
+  specFailure: unknown
+  copyFeedback: SpecCopyFeedback | null
+  onGenerateSpec: () => void
+  onCopySpec: () => void
+}) {
   const category = recommendedCategoryBadge(recommendation.recommended_category)
   const confidence = confidenceBadge(recommendation.overall_confidence)
+  const specFailureDisplay = specFailure !== null ? describeSpecError(specFailure) : null
   return (
     <section className="mt-4 rounded border border-gray-200 p-4" aria-label="AI 추천">
       <div className="flex flex-wrap items-center gap-2">
@@ -165,12 +228,69 @@ function RecommendationPanel({ recommendation }: { recommendation: Recommendatio
       </div>
       <p className="mt-2 text-sm font-medium text-gray-900">{recommendation.summary}</p>
       <p className="mt-1 text-sm text-gray-700">{recommendation.rationale}</p>
+
+      <div className="mt-3 border-t border-gray-100 pt-3">
+        <button
+          type="button"
+          onClick={onGenerateSpec}
+          disabled={isSpecPending}
+          className="rounded border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+        >
+          {isSpecPending ? '명세서 생성 중…' : '개선 명세서 생성'}
+        </button>
+
+        {specFailureDisplay !== null && (
+          <div role="alert" className="mt-2 rounded border border-red-200 bg-red-50 p-3 text-sm">
+            <p className="text-red-700">{specFailureDisplay.message}</p>
+            {specFailureDisplay.kind === 'conflict' && (
+              <p className="mt-1 text-gray-600">
+                이 run에서는 생성할 수 없습니다 — 추천 상태를 확인하세요.
+              </p>
+            )}
+          </div>
+        )}
+
+        {specMarkdown !== null && (
+          <div className="mt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-medium text-gray-500">개선 명세서 (FR-11 원문)</h4>
+              <button
+                type="button"
+                onClick={onCopySpec}
+                className="rounded border border-gray-300 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              >
+                복사
+              </button>
+            </div>
+            {/* Untrusted markdown as plain text — the FR-11 section
+                headings stay observable in the raw source (no rendering
+                library, no dangerouslySetInnerHTML). */}
+            <pre className="mt-1 overflow-x-auto whitespace-pre-wrap rounded bg-gray-50 p-2 font-mono text-xs text-gray-700">
+              {specMarkdown}
+            </pre>
+            {copyFeedback === 'copied' && (
+              <p role="status" className="mt-1 text-xs text-gray-600">
+                명세서를 클립보드에 복사했습니다 — 외부 코딩 Agent에 전달하세요.
+              </p>
+            )}
+            {copyFeedback === 'fallback' && (
+              <p role="status" className="mt-1 text-xs text-gray-600">
+                클립보드 복사를 사용할 수 없습니다 — 명세서 텍스트를 직접 선택해 복사하세요.
+              </p>
+            )}
+            <p className="mt-1 text-xs text-gray-500">
+              RepoLens는 코드를 수정하지 않습니다 — 명세서를 복사해 외부 코딩 Agent에 전달하세요.
+            </p>
+          </div>
+        )}
+      </div>
     </section>
   )
 }
 
 export function EvaluationReviewView({
   runId,
+  repositoryId,
   isLoading,
   error,
   evaluations,
@@ -179,6 +299,12 @@ export function EvaluationReviewView({
   recommendationError,
   recommendation,
   onRetryRecommendation,
+  isSpecPending,
+  specMarkdown,
+  specFailure,
+  copyFeedback,
+  onGenerateSpec,
+  onCopySpec,
 }: EvaluationReviewViewProps) {
   return (
     <main className="mx-auto max-w-4xl p-8">
@@ -187,6 +313,21 @@ export function EvaluationReviewView({
         <p className="mt-1 break-all text-sm text-gray-600">
           분석 run {runId} — 평가 항목과 추천의 검토 표면.
         </p>
+        {/* R-X3 cross-navigation (Flow A :43 연속 액션): the run-detail join
+            resolves the repository for the Decision History link — shown
+            regardless of the recommendation state (a direct decision is
+            valid without one); hidden while the join is pending/failed. */}
+        {repositoryId !== null && (
+          <p className="mt-1 break-all text-sm text-gray-600">
+            <Link
+              to={decisionHistoryHref(repositoryId)}
+              className="font-medium text-gray-900 hover:underline"
+            >
+              결정 이력
+            </Link>{' '}
+            — 저장소 {repositoryId}의 최종 분류 결정
+          </p>
+        )}
       </header>
 
       <section className="mt-6">
@@ -230,7 +371,15 @@ export function EvaluationReviewView({
                 추천 갱신 실패: {recommendationError.message} — 표시된 데이터는 이전 조회 결과입니다.
               </p>
             )}
-            <RecommendationPanel recommendation={recommendation} />
+            <RecommendationPanel
+              recommendation={recommendation}
+              isSpecPending={isSpecPending}
+              specMarkdown={specMarkdown}
+              specFailure={specFailure}
+              copyFeedback={copyFeedback}
+              onGenerateSpec={onGenerateSpec}
+              onCopySpec={onCopySpec}
+            />
           </>
         ) : (
           <EmptyState message="추천 미생성 — 이 run에 대한 추천이 없습니다 (평가 없음·FAILED run 시 생성되지 않는 정직 상태입니다)." />
