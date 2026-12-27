@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P6-2 (in progress)
-- **Dispatch ID (runtime hint, machine-local):** ctx_4f836fc0a872
-- **Title:** Phase 6-2: 평가 프로필 기본값 구성 (PRD FR-05 어휘) + 프롬프트 연동 + rule-2 검증
-- **Role:** implementer
-- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p6-2-profile.md`)
-- **Acceptance criteria:** 프로필 모듈(10 criterion_id+한글 label, DEFAULT_PROFILE) + 컨텍스트 criteria 섹션 + PROMPT_VERSION eval-v2 + rule-2 strict 검증 + 테스트(신규+Phase 5 갱신); 커맨드 계약 exit 0 (기준선 601+4 유지)
-- **Relevant context:** 어휘 출처 PRD :104-114(FR-05 평가 영역 10개 — canonical), ARCHITECTURE §6 :207/:220, R2 rule-2 fulfill, rule-5/affinity는 P6-3 이연, 문서 §12 eval-v1 서술 갱신은 P6-7
-- **Report:** `.orca/state/reports/` — implementer 보고서 예정
+- **Task ID (runtime hint, machine-local):** P6-2 (settled) → P6-3 (prep)
+- **Dispatch ID (runtime hint, machine-local):** 없음 (ctx_4f836fc0a872 릴리스 완료)
+- **Title:** Phase 6-2 완료·검증 — P6-3 추천 분류 정책 스펙 작성 중
+- **Role:** Coordinator
+- **Status:** P6-2 SETTLED (54c713f) — pytest 611+4 독립 검증, label 10/10 PRD 대조, 오염 0, worker decision 10건 수락. 다음: P6-3 스펙(결정적 정책 엔진 ruling 상수) → 디스패치
+- **Acceptance criteria:** P6-3 — 추천 분류 정책 모듈(작업 1,2,3) + 커맨드 계약 exit 0 (기준선 611+4)
+- **Relevant context:** ARCHITECTURE §5 Recommendation Service 근거, PRD FR-06/07, 완료 조건 :169-172, rule-5 재이연 판단(affinity PRD 근거 부재), schemas.py description 예시=P6-7 이월
+- **Report:** `.orca/state/reports/task_7798a401c284-implementer.md` — 본 state 커밋에 포함
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
