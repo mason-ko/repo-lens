@@ -13,10 +13,12 @@ Lifecycle (spec §실행 수명주기): repository lookup -> ``RUNNING`` run
 creation (P3-1 handover: ``finish_analysis_run`` transitions only from
 ``RUNNING``) -> boundary resolution (this module's responsibility — P3-3
 handover note; never clones) -> scan -> detectors -> assembly ->
-``commit_sha`` -> fact persistence -> terminal status -> re-fetch and return.
-The path is resolved and validated **once** and every stage uses the same
-value (TOCTOU discipline — P3-3 risk note: scan/detectors/git history must
-see one snapshot).
+``commit_sha`` -> fact persistence -> evidence issuance (Phase 4-2, 7.5
+decision 5 — the "Facts + Evidence Persistence" single stage) -> terminal
+status -> re-fetch and return. The path is resolved and validated **once**
+and every stage uses the same value (TOCTOU discipline — P3-3 risk note:
+scan/detectors/git history must see one snapshot; issuance reuses the same
+fixed path — 7.5 decision 6).
 
 Status mapping (spec §Status 매핑; the criterion is "collection error /
 limit / failure present", never "UNKNOWN present"):
@@ -91,6 +93,7 @@ from app.application.services.analysis_persistence import (
     finish_analysis_run,
     upsert_fact,
 )
+from app.application.services.evidence_issuance import issue_run_evidence
 from app.core.config import Settings
 from app.domain.analysis.models import AnalysisRun
 from app.domain.repositories.models import Repository
@@ -474,6 +477,16 @@ def _analyze(
         )
     logger.info("analysis facts collected: run_id=%s count=%d", run.id, len(facts))
 
+    # Evidence issuance (7.5 decision 5 — the "Facts + Evidence Persistence"
+    # single stage, ARCHITECTURE :149): issued on the path fixed once above,
+    # immediately after fact persistence. The FAILED paths returned earlier
+    # (zero evidence); PARTIALLY_SUCCEEDED issues available grounding. The
+    # issuer's isolation contract guarantees this never alters the run status.
+    issued = issue_run_evidence(
+        session, run=run, repository=row, repo_path=repo_path, scan=scan, facts=facts
+    )
+    logger.info("evidence issued: run_id=%s count=%d", run.id, len(issued))
+
     has_errors, kinds = _collection_error_kinds(scan, facts)
     if has_errors:
         return "PARTIALLY_SUCCEEDED", _partial_summary(kinds)
@@ -490,7 +503,8 @@ def run_analysis(
     boundary resolution (this module's responsibility; never clones — "clone
     first" is the caller's/Phase 7 API responsibility) -> single path-fixed
     scan -> detectors -> fact assembly -> ``commit_sha`` -> per-call-commit
-    fact persistence -> terminal status -> re-fetch and return.
+    fact persistence -> evidence issuance (Phase 4-2) -> terminal status ->
+    re-fetch and return.
 
     Critical failures are recorded as ``FAILED`` runs with a fixed
     ``error_summary`` (decision 9 shape; ``commit_sha`` stays ``None``) rather
