@@ -14,8 +14,9 @@
  *   evidence_ids(list[string]), limitations(list[string]),
  *   missing_information(list[string]|null), created_at(string ISO8601)
  * - 순서: 서비스 passthrough — list_evaluations의 (created_at, id)
- *   오름차순 그대로 (정렬 재발명 금지; 화면의 criterion 그룹핑은
- *   P7-6 클라이언트 책임).
+ *   오름차순 그대로 (정렬 재발명 금지; 화면은 flat 서비스 순서 렌더
+ *   ruling — W-12: criterion 그룹핑은 고려했으나 MVP에서 불필요;
+ *   run당 criterion 유일성은 데이터 계층 미강제 — 관측, 오너 큐).
  * - 빈 목록: {"items": [], "count": 0} (P1/P7-1 envelope shape 동일).
  * - unknown 또는 malformed run_id -> 404
  *   {"detail": "analysis run not found"} (analysis.py 상수 재사용).
@@ -153,7 +154,10 @@ export interface ImprovementSpecResponse {
 /**
  * `GET /analysis-runs/{run_id}/evaluations` → evaluation list in the
  * service's `(created_at, id)` ascending order (no client-side re-sort —
- * the criterion grouping is the P7-6 screen's responsibility).
+ * flat service-order rendering is the ruled product surface (W-12);
+ * criterion grouping was considered and ruled out for the MVP; per-run
+ * criterion uniqueness is not enforced by the data layer — an
+ * observation for the owner queue).
  */
 export function listEvaluations(runId: string): Promise<EvaluationListResponse> {
   return request<EvaluationListResponse>(`/analysis-runs/${runId}/evaluations`)

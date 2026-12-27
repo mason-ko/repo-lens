@@ -1338,6 +1338,393 @@ enforcement(R-S2.2 — DP :169 강제); :170 "정보 부족 시 NEEDS_REVIEW" = 
   :41-48)은 §7.7 체크포인트·owner review 기록 대상이다(:17-19) — 코드는 무수정이고 기록은
   Coordinator 작업이다.
 
+## 14. Frontend Product UI (Phase 7)
+
+Phase 7(Frontend Product UI) 구현 사실·검증 결과 참조이다 — 목표는 "챗봇이 아닌 분석
+대시보드 중심의 실제 제품 UI를 완성합니다"이다(`docs/DEVELOPMENT_PLAN.md` :177 — PRD :160
+"챗봇 UI를 메인 화면으로 사용하지 않습니다. 자연어 질의가 추가되더라도 보조 기능으로
+취급합니다" 계승). 화면 7종(:180-186 — Dashboard/Repository Explorer/Repository Detail/
+Evaluation Review/Evidence Explorer/Decision History/Settings; PRD FR-09 :149-158의 8번째
+화면 Comparison은 Phase 8 범위(:203)) 전부 실제 라우트이며 Flow A step 7의 사용자 여정
+(PRD :43 "사용자가 추천 근거를 확인하고 최종 분류를 결정합니다")을 완성한다. 작업 7건
+(:188-195 — API 연동/로딩·빈 상태·오류 상태/분석 진행 상태/필터 및 정렬/평가 항목과
+Evidence 연결 표시/최종 분류 변경/데스크톱 사용성 검증)과 완료 조건 4건(:197-201)의
+검증 경로는 §14.6/§14.8에 있다. 전제: §2–§3 부트스트랩, §8–§9 목록·클론, §10 분석,
+§11 Evidence, §12 Evaluation, §13 Recommendation·Decision, P7-1~P7-3 API 표면(backend
+openapi 실측 경로 18 — GET 12 + POST 6, §14.1). 이 절은 P7-9 문서 wave 기록이다 — 본 절의
+모든 사실은 P7-4~P7-8 구현 보고서, 현재 코드 실측, `docs/PRD.md`·`docs/DEVELOPMENT_PLAN.md`
+앵커 대조의 인용이며, 이 wave의 유일한 코드 변경은 evaluation 모듈 쌍의 contract/route
+docstring 문구 정정 2파일이다(prose-only — 코드/Literal 변경 0, §14.5). 테스트 기준선:
+frontend 76(P3) → **260**(32 files — 추이 §14.6), backend **731+4**는 Phase 7 화면 wave
+전체 무접촉(P7-4~P7-8 전부 git status 무접촉 증명 — API 파동 P7-1~P7-3이 마지막 backend
+변경).
+
+### 14.1 API 클라이언트 계층 — http.ts 공통 배선과 contract-pinned 클라이언트
+
+**http.ts**(P7-4 R-F1 — repositories.ts에서 추출, 이동 코드는 HEAD 대비 byte-identical
+기계 확인, 기존 스위트 76/76 green이 회귀 증명): 공통 배선 5종 — `request<T>`
+(`frontend/src/api/http.ts:93` — 유일 fetch 진입점), `ApiRequestError`(:42 —
+status/message/code/retry_after), `ApiErrorDetail`(:28), `FALLBACK_CODES`/`fallbackCode`
+(:56/:62 — `HTTP_<status>` fallback :63), `parseErrorDetail`(:72). **string-detail 확장**
+(P7-4 유일 동작 변경 — ruling 지시): plain string detail(`{"detail": "repository not
+found"}` 등 Phase 7 fixed message 계열)은 message verbatim + `fallbackCode(response.status)`
+로 통과하고(:77-79), 객체 detail 경로(P1 sync/clone 어휘 — code/message/retry_after
+파싱)는 불변(:80-87, P1 401/422 회귀 pin — http.test.ts).
+
+**클라이언트 모듈 7종**(실파일 export 기준 실측): repositories.ts(P1-3/P1-4 — contract
+:7-36 "pinned identically in the P1-3 backend spec", fetch 3종 :140/:145/:155 + 오류
+가이던스 describeSyncError/describeCloneError :168/:195), analysis.ts(P7-1/P7-4 — contract
+:8-50 ← `app/api/routes/analysis.py:15-57`, fetch 4종 :139/:147/:152/:160), evaluation.ts
+(P7-2/P7-4 — contract :8-53 ← `app/api/routes/evaluation.py:19-64`, fetch 3종 :162/:170/
+:180), decision.ts(P7-3/P7-4 — contract :8-54 ← `decision.py:25-71`, fetch 3종 :129/:149/
+:158), reevaluation.ts(P7-3/P7-4 — contract :8-41 ← `reevaluation.py:36-69`, fetch 1종
+:74), settings.ts(P7-3/P7-4 — contract :8-15 ← `settings.py:21-28`, fetch 1종 :39),
+evidence.ts(P7-6 — contract :8-51 ← `app/api/schemas/evidence.py` docstring contract +
+`routes/evidence.py` 규율 이식(:4-6 porting note), fetch 2종 :181/:194). **fetch 합계
+17종**(GET 11 + POST 6) — openapi 경로 18 대조에서 frontend fetch가 없는 유일한 경로는
+`/health`다(backend 스모크 — §2 관례).
+
+**contract-pinned docstring 관행**: backend 라우터의 contract 블록(```text fence)을
+frontend 모듈 JSDoc에 verbatim 이식하고 "do not drift"를 docstring 약속으로 고정한다 —
+**mechanical identity**(JSDoc " * " prefix 제거 후 byte 비교 — P7-4 5모듈 전수 IDENTICAL
+검증 선례; P7-9 문구 정정 후 evaluation 쌍 재검증: `evaluation.py:19-64` ↔ `evaluation.ts:
+8-53` 44행 IDENTICAL, 나머지 4쌍 무변화 IDENTICAL). wire 어휘는 frontend union이 backend
+Literal을 미러한다(예: `RecommendedCategory`/`EvaluationConfidence`/`RecommendationConfidence`
+— evaluation.ts:67/:81/:88; confidence 2종은 동일 값이라도 독립 미러 — domain autonomy
+계승, P7-2 W-11 선례).
+
+**Opaque id passthrough**(P7-4 W-7): path id는 서버 발행 UUID 문자열(사용자 입력 아님) —
+template interpolation verbatim, `encodeURIComponent` 발명 없음; backend
+malformed==unknown→404 규율이 방어선이다(analysis.ts/evaluation.ts docstring 기록).
+
+**Settings 훅**: `useSettings.ts` — `settingsQueryKey` `['settings', 'llm']`(:13) +
+`settingsQueryOptions` factory(:16) + `useLlmSettings`(:24) — factory export 관행(P7-4
+R-F5). 비시크릿 4필드 경계는 contract에 고정된다(settings.ts — `llm_api_key`/GitHub 토큰
+presence는 응답에 절대 없음; settings 라우터는 `request.app.state.settings` 읽기 전용).
+
+### 14.2 화면 계층 — 7 화면과 Page/View/Helpers 분리
+
+**라우트 테이블**(`frontend/src/App.tsx`): react-router 8.5.5(package.json:17 — 기설치
+의존성, 신규 의존성 불요) — 셸 `AppShell`(pathless layout route :56 — nav 전역 3링크
+:25-27 대시보드/저장소/설정 + `<Outlet/>`), 화면 라우트 7종(:57-63) + catch-all 1종
+(:64-72 — PlaceholderPage NotFound). providers는 `main.tsx`가 소유한다(:11-17 —
+StrictMode + QueryClientProvider + BrowserRouter). PLACEHOLDER_ROUTES는 5→3→1→0으로
+수렴했다(P7-5 Dashboard/Detail, P7-6 evaluation/evidence, P7-7 decisions — 7화면 전부
+실제 라우트; P7-7 W-7 vacuous loop 테스트 제거, PlaceholderPage는 catch-all 전용).
+
+**화면 대조표**(DEVELOPMENT_PLAN :180-186 ↔ 구현 파일 ↔ 라우트):
+
+| # | 화면 (DP 행) | 라우트 (App.tsx) | Page (연결) | View (표현) | Helpers (순수) | 훅 |
+|---|---|---|---|---|---|---|
+| 1 | Dashboard (:180) | `/` (:57) | DashboardPage | DashboardView | dashboardHelpers | useDashboard |
+| 2 | Repository Explorer (:181) | `/repositories` (:58) | RepositoriesPage | RepositoriesView | repositoriesHelpers | useRepositories |
+| 3 | Repository Detail (:182) | `/repositories/:repositoryId` (:59) | RepositoryDetailPage | RepositoryDetailView | detailHelpers | useRepositoryDetail |
+| 4 | Evaluation Review (:183) | `/analysis-runs/:runId/evaluation` (:61) | EvaluationReviewPage | EvaluationReviewView | evaluationReviewHelpers | useEvaluationReview |
+| 5 | Evidence Explorer (:184) | `/analysis-runs/:runId/evidence` (:62) | EvidenceExplorerPage | EvidenceExplorerView | evidenceExplorerHelpers | useEvidenceExplorer |
+| 6 | Decision History (:185) | `/repositories/:repositoryId/decisions` (:60) | DecisionHistoryPage | DecisionHistoryView | decisionHistoryHelpers | useDecisionHistory |
+| 7 | Settings (:186) | `/settings` (:63) | SettingsPage | SettingsView | — (표현 전용) | useSettings |
+
+**분리 관행**: Page = 연결 컨테이너(query/mutation 배선 + 폼·라우트 상태 소유 — controlled
+props 하향), View = 표현(props 수신, 쿼리 훅 없음 — 단독 render 테스트 가능), Helpers =
+순수 함수(badge/format/sort/label — DOM-free 단위 테스트). 공유 상태 컴포넌트
+`components/StateViews.tsx` — LoadingState(:15 — count skeleton + `aria-busy="true"`/
+`animate-pulse`)/EmptyState(:26)/ErrorState(:39 — `role="alert"` + retry)로 RepositoriesView
+a11y 관행을 계승하고, P7-8 R-Y7 수렴으로 RepositoriesView 로컬 3컴포넌트가 삭제되었다
+(마크업·시맨틱 동일 실측). 화면 상태는 loading/error/empty/loaded 4종 + stale(refetch
+실패 + 기존 데이터 inline 경고 — P7-4 W-4/P7-5 W-2 관행)로 일관된다.
+
+**화면별 사실**(wave 귀속): Dashboard — aggregate 부재 정직 버전(`['repositories']` 키
+공유 — useDashboard.ts:18가 `repositoriesQueryOptions` 재사용, 신규 백엔드 aggregate
+엔드포인트 발명 없음; 클라이언트 요약 순수 — dashboardHelpers.ts:26/:37 최근 sync 상위
+5건(`last_synced_at ?? updated_at` — 표시일=정렬키 W-1) + 총/synced count). Explorer —
+행별 Detail 링크(P7-5 R-D2 최소 diff) + 표시 정렬(§14.4). Detail 허브 — runs DESC/
+facts ASC 서비스 순서 passthrough + availability 배지(§14.5) + 재평가 트리거(409 게이트
+→ Settings 링크 RepositoryDetailView.tsx:458 / 502 멱등 재시도 안내 / FAILED run 200은
+성공 경로 정직 요약행 — detailHelpers.ts:86 formatTriggerSummary + :113
+describeTriggerError gate/pipeline/other 3-kind). Evaluation Review — flat 렌더 + score
+보류 배지 + evidence_ids → `?evidence=` 하이라이트 링크(evaluationReviewHelpers.ts:84
+evidenceExplorerHref — 빈 배열이면 "인용 Evidence 없음" 정직 표시 :184) + Flow D 명세서
+패널(§14.5). Evidence Explorer — 행별 재검사(validateMutationOptions —
+useEvidenceExplorer.ts:79, onSuccess invalidation :83 + `role="status"` 요약행
+EvidenceExplorerView.tsx:369) + 하이라이트 3분(매칭 ring :258 + "인용됨" 배지 :273 +
+상단 안내 :403 / 미발견 정직 노트 :384 / 무파라미터 일반 목록). Decision History —
+현재 결정 패널(정직 null "아직 결정 없음") + 이력 테이블(`(created_at, id)` ASC
+passthrough — 수정·삭제 컨트롤 상 부재) + 기록 폼(select 6종 :229 + 직접 결정 명시 라벨
+:205 + 422 verbatim). Settings — 비시크릿 4필드 verbatim(lbl=wire 필드명) + llm_enabled
+배지 + secret 경계 note + gating 가이던스(SettingsView.tsx:32 — 409 거부 진단 + .env
+활성화 안내).
+
+### 14.3 데이터 계층 — react-query factory·키·invalidation
+
+**options factory 관행**: hooks 모듈이 `*QueryOptions`/`*MutationOptions` factory + thin
+hook을 export하고, 테스트는 DOM 없이 QueryObserver/MutationObserver로 구동한다(8개 hook
+테스트 파일 전부 — useRepositories.test.ts 등). fetch는 per-file 로컬 `stubFetch`
+(useDecisionHistory.test.ts:37 등 — 파일 간 공유 없음) + 공유 빌더
+`frontend/src/test/fixtures.ts` 12종(:14-192 — 기존 4종(makeRepository/makeCloneItem/
+makeFailedCloneItem/makeCloneResult) + P7-4 6종(makeAnalysisRun/makeRunFact/
+makeEvaluation/makeRecommendation/makeDecision/makeLlmSettings) + P7-6 2종(makeEvidence/
+makeEvidenceValidateResult) — 전부 synthetic 값, 외부 호출 0).
+
+**쿼리 키 설계**(전부 실파일 실측): `['repositories']`(useRepositories.ts:17 —
+Explorer·Dashboard 공유: sync invalidation이 두 화면에 동시 도달, 캐시는 warmer) /
+`['repositories', id, 'decisions']` + `['repositories', id, 'decisions', 'current']`
+(useDecisionHistory.ts:36/:40 — current가 history의 prefix 확장) /
+`['analysis-runs', runId]`(useRepositoryDetail.ts:36 — run 상세; EvaluationReviewPage의
+결정 이력 조인도 동일 키 재사용 — 캐시 공유) + `['analysis-runs', runId, 'facts']`(:39)
++ detail/runs 키(:28/:32) / `['analysis-runs', runId, 'evaluations'|'recommendation']`
+(useEvaluationReview.ts:22/:26) / `['analysis-runs', runId, 'evidence']`
+(useEvidenceExplorer.ts:33 — query 정의 시 4번째 요소: 고정 키 순서
+category→source_type→offset→limit에 정의된 파라미터만 직렬화(serializeEvidenceQuery
+:43), 기본 호출은 3요소 키 유지) / `['settings', 'llm']`(useSettings.ts:13).
+
+**enabled 게이트**: selected-run run/facts factory는 `string | null` 수신 +
+`enabled: runId !== null`(useRepositoryDetail.ts:70/:83 — inert `''` placeholder 키 :68/
+:81, 선택 전 fetch 0회 — 테스트 pin useRepositoryDetail.test.ts:122 "no fetch invented";
+조건부 hooks 금지/react-query 규칙 준수 — P7-5 W-5).
+
+**Invalidation**: exact 2키 — 결정 기록 onSuccess가 history+current를 각 `exact: true`로
+invalidation(useDecisionHistory.ts:90-96 — current 키가 history 키의 prefix 확장이라
+non-exact는 current 중복 refetch 유발(실측 3 calls→1) — P7-7 W-2). prefix — 재평가
+트리거 → runs 키(useRepositoryDetail.ts:115-119), validate → evidence 키
+(useEvidenceExplorer.ts:79-83 — prefix 매칭이 확장 4요소 키를 커버, 테스트 pin
+useEvidenceExplorer.test.ts:188), sync → repositories 키(useRepositories.ts:28-32).
+명세서 생성 mutation은 invalidation이 없다(생성은 순수 조합 — 서버 상태 변경 없음,
+useImprovementSpec.ts:29).
+
+### 14.4 P7-8 표면 — 필터·페이지네이션·정렬·진행 상태·통합·사용성
+
+**서버 사이드 필터**(R-Y1): category 9종/source_type 5종 select(evidenceExplorerHelpers.
+ts:34/:52 — wire 어휘 verbatim, 라벨=wire 이름(W-4 — FINAL_CATEGORY_OPTIONS 선례)) —
+'전체' 기본 = undefined = 파라미터 생략(정의된 파라미터만 직렬화), **클라이언트 측 행
+필터링 없음**(count = 서버 집계 정직성). 필터는 runId 변경 시 유지(W-1 — 동일 어휘
+공간이 전 run에 적용).
+
+**페이지네이션**(R-Y2): `EVIDENCE_PAGE_SIZE=100`(evidenceExplorerHelpers.ts:68 — backend
+default 미러, **limit 파라미터는 절대 미전송**), prev disabled 조건 offset===0 / next
+disabled 조건 offset+100>=count(경계 pin — 양쪽 disabled), **정직 범위 표시** "전체 {count}
+건 중 {offset+1}–{offset+itemCount} 표시"(EvidenceExplorerView.tsx:222 — count 사용,
+items.length 기반 arithmetics 아님), items 빈데 count>0이면 빈 상태 유지(컨트롤 숨김 —
+W-3). runId 변경 → offset 리셋 + 필터 유지(EvidenceExplorerPage.tsx:10-19 docstring —
+렌더타임 상태 조정(W-2 — react(set-state-in-effect) warning 회피 + transient stale-offset
+fetch 제거), 통합 real-navigation pin).
+
+**표시 정렬**(R-Y3): `sortRepositories`(repositoriesHelpers.ts:122 — REPOSITORY_SORT_
+OPTIONS :107 2모드) — '서비스 순서' 기본 = 항등 passthrough(pin RepositoriesView.test.
+tsx:354 — no re-sorting) / '이름' = full_name 코드포인트 비교(:127-128 — localeCompare
+의존 회피, Z(U+005A)/a(U+0061) 역전 쌍으로 전순서 증명), 원본 배열 불변(신규 배열).
+**거부 기록**: 페이지네이션된 evidence 리스트의 페이지 단위 클라이언트 정렬(현재 페이지만
+정렬 = 전역 순서 왜곡); 타 전 리스트 서비스 순서 passthrough 불변.
+
+**진행 상태**(R-Y4 — :191 분석 진행 상태): runStatusBadge 5종 wire 어휘(detailHelpers.
+ts:26)가 전 표면 커버(Detail 허브 리스트 + run 상세); micro-refinement — Evaluation
+Review 헤더 배지(runStatus optional prop EvaluationReviewView.tsx:77 + 기존 run-detail
+조인 재사용 EvaluationReviewPage.tsx:83 `runDetail.data?.status ?? null` — **신규 쿼리
+없음**, pending이면 honest null=배지 숨김). **폴링 거부 ruling**: 동기 실행 계약(P3-4 —
+reevaluation.py:42 "동기 실행: 응답은 완료된 트리거 결과")상 서버 측 비동기 완료 없음 →
+`refetchInterval`은 실재하지 않는 진행의 가장화(frontend 실측 0 hit), react-query v5
+refetchOnWindowFocus 기본값이 탭 포커스 갱신을 커버한다. 진행률 퍼센트 발명 금지(backend
+미노출). RUNNING 중간 상태는 run 목록 엔드포인트로 관측된다.
+
+**통합 테스트 인프라**(R-Y5 — :201): `frontend/src/integration/` 4파일 **7 테스트** —
+decisionHistory 2건(Flow A 결정 경로: stateful stubFetch — POST body 3키 `toEqual` pin
+(recommendation_id null/final_category/decision_reason) + refetch에 새 결정 표시 =
+append-only 서사 / blank reason → null), improvementSpec 2건(Flow D: clipboard
+`writeText` exact-markdown pin + "복사했습니다" status 행 / clipboard 부재 fallback
+안내 — **P7-7 residual "clipboard 동작 단위 테스트 없음" 해소**), evidencePagination
+2건(서버 파라미터 배선 + 범위 스텝 + runId 변경 offset 리셋 real-navigation + 필터
+유지 / 필터 변경 → stepped offset 리셋), navigation 1건(Dashboard → 글로벌 nav →
+Explorer smoke). 파일 상단 `// @vitest-environment jsdom` docblock 1행 격리 —
+`vite.config.ts` 무수정(plugins only — 기존 node 환경 테스트 불변). devDeps **+2라인
+한정**: `jsdom@^31.3.0` + `@testing-library/react@^16.3.3`(package.json:26/:21 — React
+19 peer 충족, npm resolve ERESOLVE 0; package-lock.json 트랜지티브 재해결은 내재).
+
+**사용성 감사**(R-Y6 — :195): 7화면 × 7 체크(label 연결/button type/헤딩 계층/
+role=status·alert/테이블 시맨틱/키보드/포커스 가시성) findings 표(P7-8 보고서) —
+micro-fix 2종: `th scope="col"` 23건(RepositoriesView 8 + RepositoryDetailView 11 +
+DecisionHistoryView 4 — 실행 attribute 실측, 커멘트 언급 4건 제외 대조 완료) +
+Evaluation Review 명세서 헤딩 h4→h3(추천 h2 아래 레벨 skip 해소). a11y 라이브러리/
+user-event 미도입(fireEvent 내장 — ruling), 포커스 가시성은 outline 억제 grep 0건
+(UA 기본 유지), 전 컨트롤 네이티브(커스텀 위젯 없음).
+
+### 14.5 UI에 고착된 제품 규율 (전부 코드 실측 인용)
+
+- **score null "보류" 배지 — 0 미표시 pin**: `scoreBadge`(evaluationReviewHelpers.ts:34
+  — null → "보류" 회색 :35-36, 실점 0은 파랑 verbatim :38 — 보류와 0점은 구분된다) +
+  마크업 수준 pin(EvaluationReviewView.test.tsx:144-154 — `toContain('>보류</span>')` +
+  **`not.toContain('>0</span>')`** + 실 0점은 `>0</span>` 렌더) + 순수 함수 수준 pin
+  (evaluationReviewHelpers.test.ts:23-26). DATA_MODEL :102 "NULL은 0점 아님" 계승(P7-2
+  contract — "0 치환 금지"; 보류 4층 규율 — P7-6 보고서).
+- **availability 배지 규율 — 실패 ≠ 부재**: `availabilityBadge`(detailHelpers.ts:49 —
+  PRESENT "존재" / ABSENT "확실한 부재" / **UNKNOWN "수집 실패·한도·미지원"** :55-56
+  amber / NOT_APPLICABLE "해당 없음") — §7.4 결정 3(수집 실패를 부재로 취급 금지),
+  테스트 pin detailHelpers.test.ts:40-43("never renders UNKNOWN as absence" —
+  `not.toContain('부재')`). `formatFactValue`(:70)는 순수 표시 직렬화다 — value는 사실
+  주장으로 파싱되지 않는다(null → em dash, 직렬화 실패 → raw String).
+- **정직 상태 3종**: 빈 목록("평가 기록 없음 — run 상태는 Detail 허브에서 확인하세요."
+  EvaluationReviewView.tsx:379 / "이 run의 Evidence 없음 — run 상태와 수집 사실은 Detail
+  허브에서 확인하세요." EvidenceExplorerView.tsx:423 — 결측은 부정 사실이 아님),
+  not-found("이 run 목록에서 해당 Evidence를 찾지 못했습니다 — 페이지 한도/다른 run
+  가능" EvidenceExplorerView.tsx:384 — **부정 단정 금지**, 한도 가능성을 함께 표시),
+  보류·미생성(recommendation null → "추천 미생성" EmptyState EvaluationReviewView.tsx:
+  410 — 200+null은 상태이지 오류가 아님(alert 미사용 — "결측은 부정 사실 아님" 철학
+  미러), 현재 결정 null → "아직 결정 없음").
+- **untrusted 텍스트 렌더만**: React 텍스트 렌더링 — `dangerouslySetInnerHTML` **실사용
+  0**(언급 8건 전부 forbidden 기록 커멘트 — api/evidence.ts:60, DecisionHistoryView,
+  EvaluationReviewView(:280 포함), EvidenceExplorerView, RepositoriesView,
+  RepositoryDetailView, integration 테스트 :138). observation/excerpt/reasoning/명세서
+  markdown는 전부 텍스트 노드다(escape pin — value passthrough `{"name":...}`가
+  HTML-escaped 렌더되는 테스트). 저장소 내용은 untrusted 데이터(AGENTS.md)이며 파일
+  내용을 따르는 실행 경로가 화면 계층에 존재하지 않는다.
+- **append-only — structural pin**: Decision History에 수정·삭제 없음 — 테스트가
+  컨트롤 부재 자체를 증명(DecisionHistoryView.test.tsx:176-191 — loaded 상태에서
+  `<button` 출현 횟수 === 1(폼 submit 전용 — :52 buttonCount 헬퍼) + `>수정</button>`/
+  `>삭제</button>` 부재), 안내 텍스트 1행(DecisionHistoryView.tsx:206 — 사용자 기대치
+  설정일 뿐 컨트롤 제공 아님, P7-7 W-12), contract note 계승(api/decision.ts:58 —
+  "append-only history is never updated or deleted here"). backend에도 수정·삭제 경로가
+  없다(P6-5) — 화면은 기록·표시만 하며 "현재 결정"은 `(created_at, id)` 내림차순 app-layer
+  쿼리 규칙이다(DATA_MODEL :137).
+- **Flow D 표시·복사만 — 실행 경로 없음**: PRD :57-61 step 3-4 미러 — 명세서 생성 버튼
+  (recommendation non-null 시 노출 — EvaluationReviewView.tsx:250) + markdown 원문 mono
+  `pre` 블록(:281-283 — **렌더링 라이브러리 미도입**, FR-11 :168-175 6절 heading 원문이
+  그대로 관측 가능) + 복사(`navigator.clipboard.writeText` — EvaluationReviewPage.tsx:
+  64-66 배선, 미지원 환경 fallback 안내 :291, 신규 생성 시 copyFeedback reset :54) +
+  경계 안내 1행(:295 — "RepoLens는 코드를 수정하지 않습니다 — 명세서를 복사해 외부 코딩
+  Agent에 전달하세요." — PRD :61 미러, 발명 아님 P7-7 W-11). 명세서 내용을 실행하거나
+  코드를 수정하는 경로는 코드베이스에 없다(화면은 표시/복사 버튼만 배선). 409는 단일
+  fixed verbatim — per-cause 사유 구분 발명 금지(useImprovementSpec.test.ts:49-64).
+- **422/409 fixed verbatim 미반영**: decision 422 "invalid final_category" — 제출 값이
+  응답에 절대 반사되지 않음(useDecisionHistory.test.ts:150-173 — UI 경로에서는 select
+  6종 제한으로 사실상 도달 불가 = drift 방어선, ruling 원문), 재평가 409 게이트 2종 +
+  502 "reevaluation did not complete" verbatim + Settings 링크 + 멱등 안내
+  (useRepositoryDetail.test.ts:178-218 + RepositoryDetailView.tsx:458) — frontend 재구성
+  문구 없음(describeTriggerError detailHelpers.ts:113 / describeSpecError
+  evaluationReviewHelpers.ts:118 — kind 분유 + verbatim message).
+- **AI 추천·사용자 결정 분리 — 출처 라벨**: PRD :196("AI 추천과 사용자 결정이 구분된다")
+  + FR-10 :162-166 — `decisionSourceLabel`(decisionHistoryHelpers.ts:69-71 —
+  recommendation_id null → "직접 결정" / non-null → "추천 참조"), 폼 직접 결정 명시 라벨
+  (DecisionHistoryView.tsx:205 — "직접 결정으로 기록됩니다 (recommendation 참조 없음 —
+  recommendation_id = null)"), final_category 6종 wire 어휘 select(decisionHistoryHelpers.
+  ts:31 FINAL_CATEGORY_OPTIONS — DELETE_CANDIDATE 포함(R-D2.1 — 사용자 경로는 6종 전부
+  유효; R-P3 도달 불가 규칙은 AI 출력 경로에만 적용)).
+- **flat 렌더 ruling(W-12) + P7-9 문구 정정**: 평가 행은 서비스 `(created_at, id)`
+  순서 **flat 렌더**다 — criterion 그룹핑은 고려했으나 MVP에서 불필요 ruling되었다(P7-6
+  W-12: 평가 프로필 10 criterion당 run당 평가 ≤1 — 그룹핑 정보 이득 없음; R-E2
+  행 기반 passthrough가 :193 연결 표시 충족). 데이터 계층은 run당 criterion당 유일성을
+  강제하지 않는다 — models.py:71-72("Rows are append-only within a run (no unique
+  constraint — DATA_MODEL does not specify one)" + :29 모듈 노트) → **유일성 관측은
+  오너/NC 큐**(R-Y8.3 — W-12의 "평가 ≤1" 전제가 데이터 계층에선 부분 부정확; flat 렌더
+  ruling은 유지, 장기적으로 다중 평가 축적 시 그룹핑 재논의). 현행 문구가 시사하던
+  "그룹핑은 화면 책임" 어휘 4곳(contract 블록 `evaluation.py:27-30` ↔ `evaluation.ts:
+  16-19` — mechanical identity, route/JSDoc docstring `evaluation.py:190-195` /
+  `evaluation.ts:154-161`)을 P7-9가 위 사실로 정정했다(W-12 ruling의 "차기 접촉 wave
+  문구 정정" 지시 이행 — R-Y8.2 이연 소속; 정정 후 contract identity 재검증 통과 —
+  §14.7).
+
+### 14.6 검증 명령·기준선
+
+**§4 커맨드 계약(8건) 양스택 재실행**(P7-9 문서 wave 실측 — cwd `backend/`·`frontend/`,
+전부 exit 0): backend 4건 — `pip install -e ".[dev]"` / `ruff check .`(`All checks
+passed!`) / `ruff format --check .`(`138 files already formatted`) / `pytest`
+(**`731 passed, 4 skipped, 1 warning`** — 기준선 정확 일치; 1 warning은 §12.3 이고
+계승 비(Starlette/httpx2 deprecation)). frontend 4건 — `npm ci` / `npm run lint`
+(oxlint — warning 0 무침묵) / `npm test`(vitest run — **260 passed (32 files)** 정확
+일치) / `npm run build`(`tsc -b && vite build`). 이 wave의 backend 변경은 evaluation.py
+docstring prose뿐이다 — 731+4 무변화는 prose-only diff의 결과다(frontend 260도 동일 —
+evaluation.ts 변경은 JSDoc prose뿐).
+
+**테스트 증가 추이**(보고서 실측 인용): 76(P3 기준선 — §10) → 102(P7-4 +26) → 147
+(P7-5 +45) → 197(P7-6 +50) → 232(P7-7 +35) → **260**(P7-8 +28 = 유닛 21 + 통합 7 —
+32 files). 전 wave "기준선 전수 green + 신규만 증가"(-hard contract)를 지켰다 — 기존
+단정 삭제/약화 0건(viewProps 기본값 추가는 P7-7 선례의 의도된 갱신).
+
+**완료 조건 매핑**(DP :197-201): :198 "실제 데이터로 모든 핵심 화면 동작" → **오너
+대기**(GITHUB_TOKEN 부재 — provider GITHUB 전용에 실 저장소 부재; 픽스처 기반(stubFetch
++ fixtures.ts) 통합으로 대체하며 실데이터 충족을 주장하지 않는다 — §14.8 정직 기록,
+Phase 5 완료 조건 :147/:151 동일 등급 선례). :199 "추천 근거를 UI에서 확인 가능" →
+Evaluation Review reasoning 전문(ruling R-E3 — review surface) + recommendation
+summary/rationale + evidence_ids → Evidence Explorer 연결(하이라이트 링크 — :193 작업
+항목 충족). :200 "사용자가 최종 분류를 변경 가능" → Decision History 기록 폼(select 6종
++ append-only — 변경은 신규 row이고 이력은 원 결정을 보존한다). :201 "주요 흐름에 대한
+E2E 또는 통합 UI 테스트" → integration 4파일 7 테스트(Flow A 결정 경로/Flow D 복사/
+페이지네이션/네비게이션 smoke — jsdom 기반; :198과 동일 등급 경계 기록 §14.8).
+
+### 14.7 인용 대조표
+
+아래 행은 전부 P7-9 작성 시점 현재 작업 트리에 재실측했다(행번호 drift 한계는 기존
+§9–§13 관행대로 — 작성 시점 실측 기록, 이후 파동에서 발견된 drift는 NC 큐로 보고서에
+기록). PRD/DEVELOPMENT_PLAN 앵커는 원문 대조 재검증 완료(:43/:57-61/:149-175/:196 및
+:177/:180-201).
+
+| 인용 | 사실 |
+|---|---|
+| `docs/DEVELOPMENT_PLAN.md` :177/:180-186/:188-195/:197-201 | Phase 7 목표·화면 7·작업 7·완료 조건 4 |
+| `docs/PRD.md` :43/:57-61/:149-160/:162-166/:168-175/:196 | Flow A step 7·Flow D 4단계·FR-09 8화면+챗봇 금지·FR-10·FR-11 6절·완료 조건 7 |
+| `frontend/src/api/http.ts` :28/:42/:56/:62/:72/:77-79/:93 | ApiErrorDetail/ApiRequestError/FALLBACK_CODES/fallbackCode/parseErrorDetail/string-detail 확장/request |
+| `frontend/src/api/evaluation.ts` :8-53/:16-19/:154-161/:162/:170/:180 | contract 블록(mechanical identity)/순서 문구 정정/JSDoc 정정/fetch 3종 |
+| `backend/app/api/routes/evaluation.py` :19-64/:27-30/:190-195 | contract 블록/순서 문구 정정/route docstring 정정 |
+| `frontend/src/api/analysis.ts` :8-50 · `decision.ts` :8-54 · `reevaluation.ts` :8-41 · `settings.ts` :8-15 | contract 블록 ← respective 라우터(P7-4 5쌍 mechanical identity 검증) |
+| `backend/app/api/routes/analysis.py` :15-57 · `decision.py` :25-71 · `reevaluation.py` :36-69 · `settings.py` :21-28 | 라우터 contract 블록(이식 원본 — 재실측 IDENTICAL) |
+| `frontend/src/api/evidence.ts` :4-6/:8-51/:181/:194 | porting note/contract 블록/fetch 2종(P7-6) |
+| `frontend/src/api/repositories.ts` :7-36/:140/:145/:155/:168/:195 | P1 contract pin/fetch 3종/error guidance |
+| `frontend/src/App.tsx` :25-27/:55-74/:56/:57-63/:64-72 | nav 3링크/라우트 테이블/셸 layout route/화면 라우트 7/catch-all |
+| `frontend/src/main.tsx` :11-17 | StrictMode + QueryClientProvider + BrowserRouter providers |
+| `frontend/src/components/StateViews.tsx` :15/:26/:39 | LoadingState/EmptyState/ErrorState |
+| `frontend/src/hooks/useRepositories.ts` :17/:20/:28-32 | ['repositories'] 키/factory/sync invalidation |
+| `frontend/src/hooks/useRepositoryDetail.ts` :28/:32/:36/:39/:66-83/:115-119 | 키 4종/factory/enabled 게이트(:70/:83)/mutation invalidation(:119) |
+| `frontend/src/hooks/useEvaluationReview.ts` :22/:26 | evaluations/recommendation 키 |
+| `frontend/src/hooks/useEvidenceExplorer.ts` :33/:43/:58-63/:79-83 | evidence 키/serializeEvidenceQuery/4번째 요소 키/validate invalidation |
+| `frontend/src/hooks/useDecisionHistory.ts` :36/:40/:86-96 | decisions/current 키/exact 2키 invalidation |
+| `frontend/src/hooks/useSettings.ts` :13/:16/:24 | ['settings','llm']/factory/hook |
+| `frontend/src/hooks/useDashboard.ts` :18 | dashboardQueryOptions — ['repositories'] 재사용(키 공유) |
+| `frontend/src/pages/evaluationReviewHelpers.ts` :34-38/:84/:118 | scoreBadge(보류 :36)/evidenceExplorerHref/describeSpecError |
+| `frontend/src/pages/detailHelpers.ts` :26/:49-59/:70/:86/:113 | runStatusBadge/availabilityBadge(UNKNOWN :55-56)/formatFactValue/formatTriggerSummary/describeTriggerError |
+| `frontend/src/pages/decisionHistoryHelpers.ts` :31/:69-71/:80 | FINAL_CATEGORY_OPTIONS/decisionSourceLabel/decisionHistoryHref |
+| `frontend/src/pages/evidenceExplorerHelpers.ts` :34/:52/:68 | category 9종/source_type 5종/EVIDENCE_PAGE_SIZE=100 |
+| `frontend/src/pages/repositoriesHelpers.ts` :107/:122/:127-128 | 정렬 옵션/sortRepositories/코드포인트 비교 |
+| `frontend/src/pages/dashboardHelpers.ts` :26/:37 | recentSyncKey/summarizeRepositories |
+| `frontend/src/pages/EvaluationReviewView.tsx` :77/:184/:250/:281-283/:295/:379/:410 | runStatus prop/인용 없음 표시/생성 버튼/pre 원문/경계 안내/빈 상태 2종 |
+| `frontend/src/pages/EvaluationReviewPage.tsx` :50/:64-66/:83 | run-detail 조인/clipboard 배선/runStatus 배선 |
+| `frontend/src/pages/EvidenceExplorerView.tsx` :222/:258/:273/:369/:384/:403/:423 | 범위 표시/ring/인용됨 배지/요약행/not-found 노트/하이라이트 안내/빈 상태 |
+| `frontend/src/pages/DecisionHistoryView.tsx` :205-206/:229 | 직접 결정 라벨+append-only 안내/select |
+| `frontend/src/pages/SettingsView.tsx` :32 | gating 가이던스 문구 |
+| `frontend/src/pages/RepositoryDetailView.tsx` :458 | 409 게이트 → Settings 링크 |
+| `frontend/src/pages/EvidenceExplorerPage.tsx` :10-19 | 필터 유지/offset 리셋 규칙 docstring(W-1/W-2) |
+| 테스트 pin — `EvaluationReviewView.test.tsx` :144-154 · `DecisionHistoryView.test.tsx` :52/:176-191 · `detailHelpers.test.ts` :40-43 · `RepositoriesView.test.tsx` :354 · `useRepositoryDetail.test.ts` :122/:178-218 · `useDecisionHistory.test.ts` :150-173 · `useImprovementSpec.test.ts` :49-64 · `useEvidenceExplorer.test.ts` :188 · `evaluationReviewHelpers.test.ts` :23-26 | 보류 0미표시/append-only structural/UNKNOWN 비부재/서비스 passthrough/enabled 게이트/409·502 verbatim/422 verbatim/409 spec verbatim/invalidation prefix 커버리지/보류 순수 pin |
+| `frontend/src/test/fixtures.ts` :14-192 | 빌더 12종(기존 4 + P7-4 6 + P7-6 2) |
+| `frontend/src/integration/` 4파일(decisionHistory/improvementSpec/evidencePagination/navigation) | 테스트 7건 — 파일 상단 jsdom docblock 1행 격리, stubFetch per-file |
+| `frontend/package.json` :7-10/:14-17/:21/:26 | scripts 4종/react-query 5.108.9·react 19.3.1·react-router 8.5.5/@testing-library/react ^16.3.3/jsdom ^31.3.0 |
+| `frontend/vite.config.ts` | plugins only — env 설정 없음(docblock 격리의 근거) |
+| `backend/app/domain/evaluation/models.py` :29/:71-72 | append-only per run — 유일성 미강제 노트(R-Y8.3 관측 근거) |
+| `backend/app/api/routes/reevaluation.py` :42 | 동기 실행 계약(폴링 거부 ruling 근거) |
+| `backend/app/main.py` :25-33/:41/:92-99 | 라우터 import 블록/settings alias/include_router 8줄 — openapi 경로 18 실측(GET 12 + POST 6) |
+| `backend/app/api/schemas/evaluation.py` :134-146 | EvaluationListResponse — count=len(items)·페이지네이션 없음(MVP) |
+
+### 14.8 한계·보류
+
+- **:198 실데이터 검증은 오너 대기**: GITHUB_TOKEN 부재에 실 저장소가 없다(provider
+  GITHUB 전용) — Wave 8 테스트는 픽스처 기반 통합(stubFetch + fixtures.ts 빌더)으로
+  대체했고 실데이터 충족을 주장하지 않는다(정직 기록 — Phase 5 완료 조건 :147/:151
+  로컬 LLM 엔드포인트 대기와 동일 등급). 실데이터 관측은 오너 대기로 유지된다.
+- **E2E 경계**: 통합 테스트는 jsdom 기반이다 — 실브라우저·실백엔드 E2E가 아니다.
+  :201 충족은 픽스처 수준이고, 실브라우저/실데이터 검증은 P7-10 QA 게이트·오너
+  체크포인트 영역이다.
+- **폴링 거부 기록**(§14.4): 동기 실행 계약(P3-4)상 `refetchInterval` 미도입이 의도된
+  결정이다 — 진행률 위젯·중간 상태 폴링은 실재하지 않는 비동기 진행을 가장화하며
+  backend가 진행률을 노출하지 않는다(발명 금지).
+- **criterion 유일성 관측(오너/NC 큐)**: domain 계층이 run당 criterion당 유일성을
+  강제하지 않는다(models.py:71-72 — append-only, DATA_MODEL 미지정; :29 모듈 노트 —
+  P7-8 R-Y8.3 독립 확인). flat 렌더 ruling(W-12)은 유지되나 그 전제("평가 ≤1")는 데이터
+  계층에선 부분 부정확하다 — 장기적으로 다중 평가가 축적되면 그룹핑 재논의 대상이고,
+  유일성 강제는 스키마 결정(오너/NC 큐)이다.
+- **recommendation 연결 결정 UX(오너 큐)**: Decision History 폼은 recommendation_id=
+  null(직접 결정)만 기록한다 — 추천 패널 진입 시 연결 결정 UX는 R-X1 원문 ruling 유지
+  상태의 residual이다(wire·읽기 측은 이미 지원 — DecisionOut.recommendation_id nullable
+  + "추천 참조" 출처 라벨 분기; 쓰기 경로만 제품 표면 결정 = 오너 검토).
+- **NC-1 큐 무수정 유지**: §12 prose drift ×2 + Appendix C stale ×10(P6-8 QA
+  adjudicated)는 별도 오너/체크포인트 판단 유지 사항이다 — 본 wave는 건드리지 않았다.
+  §1-§13도 무수정이다(pure insertion — 이 절만 신규; 작성 중 발견한 기존 섹션 drift는
+  보고서 NC 큐에 기록만 했다).
+
 ## 인용 출처
 
 | 출처 | 용도 |
