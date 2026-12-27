@@ -14,8 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- Phase 2 Wave 1 병렬 디스패치: P2-1 Git CLI 인프라 + Workspace 경로 검증(backend) ∥ P2-2 클론 UI(frontend) — 파일 트리 분리, 계약 pinned
-- Phase 2 Wave 2 예정: P2-3 클론 서비스 + API (P2-1 settlement 후), Wave 3 문서, Wave 4 QA 게이트
+- Phase 2 Wave 1: P2-1 Git CLI 인프라 + Workspace 경로 검증(backend) 진행 중 — P2-2 클론 UI settlement 완료(9536870, 76/76 테스트 독립 재실행 검증)
+- Phase 2 Wave 2 예정: P2-3 클론 서비스 + API (P2-1 settlement 후 — 100-id 상한 강제는 P2-3 스펙에 고정), Wave 3 문서, Wave 4 QA 게이트
 
 ## Blockers / decisions
 - 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 Phase 1 실계정 sync 1회 실측 (QA special handling 대기 기록 — Phase 2 차단 아님)
@@ -27,6 +27,7 @@
 - P2-1/P2-2 settlement(보고서 검증 → 독립 재실행 → 커밋) → P2-3 클론 서비스+API 스펙 작성·디스패치 → Wave 3 문서 → Wave 4 QA → Phase 2 체크포인트
 
 ## Recent completed work
+- 2026-12-27: P2-2 settlement (9536870) — 클론 UI 11파일(pinned 계약), 테스트 76/76(44 유지+32 신규)·lint·build exit 0 독립 재실행, 오염 0건, worker 기록 설계 3건 수락
 - 2026-12-27: Phase 1 완료 — QA APPROVED(12b6f7b) + push(ab67814..04bab0b, 12커밋) + CI run 52082614708 green(pytest 52·vitest 44·build ✓, 로컬과 일치)
 - 2026-12-27: P1-6 QA settlement — 완료 조건 5건 + 계약 8건 + smoke(401 경로) + 문서 12건 + 안전 4항목, 비차단 관찰 5건 기록
 - 2026-12-27: Phase 2 착수 — PROJECT_CONTEXT §1 갱신 + §7.3 결정 11건(272b3d7), Run 생성, Wave 1 스펙 2건
