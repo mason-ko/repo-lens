@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P7-6 (in progress)
-- **Dispatch ID (runtime hint, machine-local):** ctx_f51c4234715c
-- **Title:** Phase 7-6: Evaluation Review + Evidence Explorer 화면 (criterion-Evidence 연결)
+- **Task ID (runtime hint, machine-local):** P7-7 (in progress)
+- **Dispatch ID (runtime hint, machine-local):** ctx_b4bcd2a61a4b
+- **Title:** Phase 7-7: Decision History + 최종 분류 변경 + 명세서 복사 (Flow D)
 - **Role:** implementer
-- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p7-6-evaluation-evidence.md`)
-- **Acceptance criteria:** frontend 커맨드 계약 4종 exit 0 (baseline 147 + 신규 ~20-30건); api/evidence.ts 신규 이식 (contract-pinned, EvidenceOut 12필드); score null "보류" 배지 (0 치환 금지 pin); evidence_ids→하이라이트 링크 + 미발견 정직 노트; recommendation 정직 null 상태; backend 무접촉 (731+4 불변)
-- **Relevant context:** observation/excerpt는 untrusted 데이터 — React 텍스트 렌더만 (dangerouslySetInnerHTML 금지), validate mutation 요약행 관행 (P7-5 W-9 미러), 필터 UI는 P7-8 (클라이언트 파라미터 준비만), 명세서 버튼 없음 (Flow D는 P7-7)
-- **Report:** `.orca/state/reports/task_9466fcf62604-implementer.md` 예정 (score 보류 증명 + 정직 상태 3종 증명 필수)
+- **Status:** IN_PROGRESS — 워커 디스패치 완료 (스펙 `.orca/tmp/spec-p7-7-decision-flowd.md`)
+- **Acceptance criteria:** frontend 커맨드 계약 4종 exit 0 (baseline 197 + 신규 ~20-30건); Decision History 화면 (current 정직 null/history ASC/폼 select 6종 직접 결정 라벨/422 verbatim/append-only UI 금지 pin); Flow D 명세서 UI (markdown pre 원문 — 렌더러 금지/복사 fallback/409 verbatim/결정 이력 링크); backend 무접촉 (731+4 불변)
+- **Relevant context:** Flow A :43 (근거 확인→결정 연속 액션), Flow D :57-61 (복사 전달 — 코드 수정 없음), FR-10 :162-166 (AI 추천/사용자 결정 분리), FR-11 6절 (백엔드 생성기 고정), recommendation_id 연결은 residual decision (run fan-out N+1 발명 금지 ruling)
+- **Report:** `.orca/state/reports/task_365c6ca5112c-implementer.md` 예정 (append-only 증명 + 422/409 verbatim 증명 + residual 기록 필수)
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they
