@@ -11,9 +11,11 @@ working directory. The root ``.env`` keeps ``./repository_intelligence.db``
 unchanged; resolution happens here.
 """
 
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from fastapi import Request
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import Session, sessionmaker
@@ -84,3 +86,22 @@ def build_session_factory(engine: Engine) -> sessionmaker[Session]:
     (Phase 1 onward); this factory is the single place to adjust them later.
     """
     return sessionmaker(bind=engine)
+
+
+def get_session(request: Request) -> Iterator[Session]:
+    """FastAPI dependency yielding a request-scoped session (Phase 1-3).
+
+    The ``session_factory`` is read from ``app.state`` — ``create_app`` builds
+    it from ``Settings.database_url`` during lifespan startup and disposes the
+    engine on shutdown (worker decision recorded in the Phase 1-3 implementer
+    report: per-app state over a module-level lazy singleton, keeping this
+    module free of side effects and the app testable with dependency
+    overrides). The session is always closed after the request; no commit or
+    rollback is imposed here — ``upsert_repository`` commits per record by
+    its own convention (Phase 1-1).
+    """
+    session = request.app.state.session_factory()
+    try:
+        yield session
+    finally:
+        session.close()
