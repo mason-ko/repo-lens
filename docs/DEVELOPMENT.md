@@ -771,6 +771,261 @@ symlink 거부).
   기본 off이고 `build_engine`이 설정하지 않는다 — §10과 동일한 한계, 후속
   인프라 결정 사항이다.
 
+## 12. LLM Adapter 및 Evaluation (Phase 5)
+
+Phase 5(LLM Adapter 및 Evaluation) 구현 사실·검증 결과 참조이다 — 목표는 "로컬 LLM이
+Evidence 기반 평가를 수행하도록 합니다"이다(`docs/DEVELOPMENT_PLAN.md` :132). **이 Phase에도
+사용자 도달 가능 진입점은 없다** — 평가는 application 계층 서비스 호출이다
+(`execute_evaluation`/`reevaluate_repository`), 신규 API 라우터 0건(`backend/app/main.py:25`
+— health/repositories/evidence 라우터만 등록, `app/api/**`에 `evaluation` 언급 0건).
+재평가 트리거 API/UI는 Phase 7 이월이다(분석 트리거 이월 §7.4 결정 1 계승 — P5-5 보고서
+Risks: `reevaluate_repository`의 호출자가 아직 없다). 완료 조건 6건(:147-152) 요약 —
+:147 "로컬 LLM 엔드포인트 연결", :148 "JSON 형식 오류 처리", :149 "존재하지 않는 Evidence
+참조 차단", :150 "근거 부족 시 점수 생략 또는 보류", :151 "최소 5개 서로 다른 성격의 레포
+평가", :152 "모델 미연결 시 정적 분석 기능은 정상 동작"; 항목별 검증 경로는 §12.3에 있다.
+전제: §2–§3 부트스트랩, §8–§9 목록·클론, §10 분석, §11 Evidence 완료 — 평가는
+`run_analysis` 수명주기가 영속화한 facts+evidence를 소비한다(§12.1). 이 절의 모든 사실은
+P5-1/P5-2/P5-3/P5-4/P5-5 보고서, `docs/ARCHITECTURE.md` §6(:197-226)·§7(:227-239)·
+§10(:284-296), `docs/DATA_MODEL.md` §2 Evaluation(:87-102), AGENTS.md 안전 규칙의 인용이다
+— 보고서 출처는 문서 끝 §인용 출처 표에 통합한다.
+
+### 12.1 개요·파이프라인
+
+평가 한 줄 흐름(P5-4 `execute_evaluation` 6단계 조립 — execution.py:65):
+`build_evaluation_context` → `build_evaluation_messages` → `OpenAIClient.chat_completion` →
+`EvaluationResult.model_validate_json` → `validate_evaluation_result` → 성공 시
+`prompt_version` 기록(in-memory) → 호출자 측 `save_evaluation_result` 영속화 /
+`reevaluate_repository` 재평가(새 AnalysisRun 조립). 빈 evidence는 builder에서
+`ValueError("cannot evaluate without evidence")`로 거부된다(context.py:422-423 — 호출자
+전제 조건이지 실행 실패가 아니므로 무포장 전파 — P5-4 보고서).
+
+| 단계 | 모듈 경로 |
+|---|---|
+| Context Builder — `build_evaluation_context` | `backend/app/application/evaluation/context.py:399` |
+| Prompt Version — `PROMPT_VERSION` / `build_evaluation_messages` | `backend/app/application/evaluation/prompts.py:23` / `:57` |
+| 크기 한도 — `MAX_EVIDENCE_ITEMS` / `MAX_FACTS_PER_CATEGORY` | `backend/app/application/evaluation/limits.py:21` / `:31` |
+| LLM Adapter — `OpenAIClient.chat_completion` | `backend/app/infrastructure/llm/client.py:77` |
+| 출력 스키마 — `EvaluationCriterion` / `EvaluationResult` | `backend/app/application/evaluation/schemas.py:35` / `:83` |
+| Evidence-ID 검증 — `validate_evaluation_result` | `backend/app/application/evaluation/validation.py:89` |
+| 실행 오케스트레이션 — `execute_evaluation` + 보류/요약 헬퍼 3종 | `backend/app/application/evaluation/execution.py:65` / `:135` / `:145` / `:157` |
+| 결과 영속화 — `save_evaluation_result` / `list_evaluations` | `backend/app/application/services/evaluation_persistence.py:60` / `:117` |
+| 재평가 — `reevaluate_repository` | `backend/app/application/services/evaluation_orchestration.py:116` |
+| Evaluation 도메인 모델 — `Evaluation` | `backend/app/domain/evaluation/models.py:68` |
+| 마이그레이션 `023842aaa24a`(head) | `backend/alembic/versions/023842aaa24a_create_evaluations_table.py` |
+
+**Context**(P5-2): `build_evaluation_context(repository, analysis_run, facts, evidence)`는
+5개 블록 dict를 반환한다 — `repository`(메타데이터) / `analysis`(commit_sha·completed_at·
+analyzer_version) / `facts_summary` / `evidence` / `limits`. **Option A ruling(Coordinator)**:
+요약은 수집된 사실만 기반으로 엄격히 구성하고, Phase 3/4 분석기가 수집하지 않는 필드는
+지어내지 않고 생략한다(제외 5건 — repository language/stars/forks/open_issues,
+testing.test_frameworks, documentation.has_docs/doc_files, git first_commit/contributors —
+P5-2 보고서 worker 결정 1-5). `facts_summary`는 fact category 9종을 6개 키로 접는다 —
+`structure` 키가 structure+languages+size를, `dependencies` 키가 dependencies+manifest를
+포함하고 testing/documentation/ci/git가 더해진다. `evidence` 절은 `excerpt`/`content_hash`를
+제외한다 — **컨텍스트에 소스 코드가 없다**(ARCHITECTURE §10 — 분석기 생성 `observation`
+요약만 전달), id 오름차순 정렬 후 `MAX_EVIDENCE_ITEMS=50` 캡, `structure.languages`는
+`MAX_FACTS_PER_CATEGORY=10` 캡(초과는 `languages_extra_count`로 기록). availability 규율은
+계승된다: UNKNOWN/NOT_APPLICABLE/missing → `None`(부정 사실 제작 금지), ABSENT → 확실한
+부정 사실(§7.4 결정 3).
+
+**Prompt**(P5-2): `PROMPT_VERSION = "eval-v1"` — `AnalysisRun.prompt_version` 컬럼에 기록된다
+(ARCHITECTURE §7 :227-239 버전 재현성; 버전 컬럼 4종 — `backend/app/domain/analysis/models.py:126-129`,
+`analyzer_version`/`evaluation_schema_version`은 P3-1 영속화가 채우고
+(`analysis_persistence.py:84`), `prompt_version`/`model_identifier`는 P5-4/P5-5가 채운다).
+프롬프트가 변경되면 상수를 bump하고 재평가는 새 AnalysisRun으로 실행된다(절대 덮어쓰지
+않음 — §7). system prompt는 고정 상수다(`EVALUATION_SYSTEM_PROMPT` — prompts.py:26),
+컨텍스트는 `json.dumps` 직렬화 후 user 메시지 안에서 **데이터**로만 전달된다
+(`build_evaluation_messages` — prompts.py:57): 저장소 내용(무신뢰 입력)의 지시문은 system
+prompt에 도달하지 않는다.
+
+**Adapter**(P5-1): `POST {llm_base_url}/chat/completions`(`CHAT_COMPLETIONS_PATH` —
+client.py:37) + `Authorization: Bearer` 헤더; body는 `{"model", "messages", "temperature",
+"max_tokens"?}`(temperature 기본 0.7 — client.py:39; `max_tokens`는 None이면 필드 생략).
+예외 매핑(P5-1 보고서 계약 §2): `httpx.TimeoutException` → `LLMTimeoutError`,
+`httpx.HTTPStatusError` → `LLMAdapterError(status_code=…)`, non-JSON·shape 실패 →
+`LLMParseError`(응답 snippet 200자 절단 + secret 패턴 `***` 마스킹 — exceptions.py:35
+`SNIPPET_LIMIT`), 기타 `httpx.HTTPError` → `LLMAdapterError`. **retry 없음**(정책은 후순위
+이월 — P5-1 보고서 Risks). 응답은 무신뢰 입력이다: `choices[0].message.content` 등이
+문자열로만 추출되고 그 이상은 사실로 취급되지 않는다.
+
+**스키마**(P5-3): `EvaluationCriterion` — `criterion`/`reasoning`은 strip 후 비어 있으면
+거부, `score`는 `int | None` + `ge=0, le=100`(**None = 판단 보류** — 근거 부족 시 점수는
+생략되고 절대 제작되지 않는다; ARCHITECTURE §6 "score 또는 grade"), `evidence_ids`는 ≥1
+필수(근거 없는 평가는 거부 — "every major evaluation claim must cite valid Evidence IDs",
+AGENTS.md), `confidence_label`은 `high|medium|low` 3단계 어휘(품질과 신뢰도는 분리 —
+점수는 신뢰도를 인코딩하지 않는다), `limitations`/`missing_information`은 기본 `[]`.
+`EvaluationResult.evaluations`는 ≥1 필수. `extra="forbid"` 미설정 — 미지정 field는 거부
+대신 무시된다(P5-3 worker 결정 4; R1 보류 — §12.4).
+
+**검증**(P5-3): `validate_evidence_references`는 참조 ID마다 3중 검사를 수행한다 — 존재
+(malformed 문자열도 동일하게 거부된다; 실제 행으로 resolve될 수 없다), Repository 격리
+(`repository_id` 일치), AnalysisRun 격리(`analysis_run_id` 일치 — 한 run의 평가가 다른
+run의 근거를 인용하는 일은 없다, ARCHITECTURE §6 서버 검증 규칙 3-4(:221-222)).
+str↔UUID normalization(worker 결정 2): lookup map은 `str(evidence.id)`를 키로 쓴다 —
+컨텍스트가 LLM에게 문자열 ID를 emit하므로(context.py:161) 반환된 ID가 검증 키와 정확히
+일치한다. `validate_evaluation_result`(validation.py:89)는 전 criterion에 같은 검사를
+실행한다.
+
+**실행**(P5-4): 실패 3종이 `EvaluationExecutionError`로 래핑된다(원래 예외는 `__cause__`
+체이닝) — `"LLM call failed: …"`(adapter 예외; LLM 계층에서 이미 sanitization 완료) /
+`"Schema parsing failed: …"`(Pydantic `ValidationError` — invalid JSON과 스키마 위반을
+모두 커버) / `"Evidence validation failed: …"`. `prompt_version`은 성공 시에만 기록된다
+(실패 시 기록하면 이 프롬프트로 평가를 생성했다는 거짓 주장 — worker 결정 8). 보류
+헬퍼 3종: `has_deferred_judgement`(any `score=None` — Phase 6이 review-needed로 매핑),
+`get_limitations_summary`/`get_missing_information_summary`(`sorted(set(...))` 결정론적
+순서 — UI 표시와 개선 제안용).
+
+**영속화·재평가**(P5-5): `save_evaluation_result`는 검증된 `EvaluationResult`를 항목별
+1행(`Evaluation` — DATA_MODEL :87-101 대응; R3/R4 편차는 docstring에 기록)으로 영속화하고
+호출당 1 커밋한다(P3-1/P4-1 Thin helper 관행 — 후속 단계 실패가 이전 run/fact/evidence를
+되돌리지 못한다). confidence는 소문자(P5-3) → 대문자(DATA_MODEL :97) 변환 +
+`validate_confidence_label` fast-fail, `grade=None`(R4 — MVP는 grade를 생성하지 않는다),
+`score` NULL은 그대로 보존된다(보류 ≠ 0점 — DATA_MODEL :102), `prompt_version`(P5-4가
+in-memory 설정) + `model_identifier`가 같은 커밋에 기록된다. `list_evaluations`는 run
+스코프 + `(created_at, id)` 결정론적 정렬이다. `reevaluate_repository`는 P3-4 `run_analysis`
+(analysis_orchestration.py:496)를 **조립만 해 무수정 재사용**하여 새 AnalysisRun을 만든다
+(append-only — 기존 run/평가 절대 미수정, ARCHITECTURE §7), FAILED run은 평가 생략(근거
+부재 — `analysis_failed`), 빈 evidence run은 warning 후 생략(`no_evidence`),
+`EvaluationExecutionError`는 무포장 전파된다(run은 분석 단계 terminal 상태를 유지; "평가
+없음"은 행 0건 + `prompt_version` NULL + `model_identifier` NULL로 정직하게 기록된다 —
+결측은 부정 사실이 아니다), 저장 실패만 `ReevaluationError`로 감싼다(`session.rollback()`
+선행 — worker 결정 4). 로그는 run id/status/reason 코드와 건수만 담는다(저장소 내용·토큰·
+인증 헤더 절대 미기록 — P3-4 관행).
+
+### 12.2 설정
+
+LLM 설정 키 5종은 `backend/app/core/config.py`의 `Settings`에 선언되어 있다 — **Phase 0-3
+(commit `72c9c07`)부터 존재하며 P5-1이 무수정 보존했다**(P5-1 worker 결정 1:
+커밋된/QA 검토된 기본값 변경은 제품 결정이다). `.env` 키는 대문자 환경변수 형태다
+(`LLM_*` — `.env.example:14-22`; P5-1은 주석만 보강했고 값은 변경하지 않았다).
+
+| 키 (config.py) | 타입 | 기본값 (실측) | 행 | .env 키 (.env.example) |
+|---|---|---|---|---|
+| `llm_base_url` | str | `http://127.0.0.1:11434/v1` | :35 | `LLM_BASE_URL`(:17) |
+| `llm_api_key` | str | `"local"` | :36 | `LLM_API_KEY`(:18) |
+| `llm_model` | str | `""` | :37 | `LLM_MODEL`(:20) |
+| `llm_timeout_seconds` | int | `120` | :38 | `LLM_TIMEOUT_SECONDS`(:21) |
+| `llm_enabled` | bool | `False` | :39 | `LLM_ENABLED`(:22) |
+
+로컬 엔드포인트 예시: 기본 `llm_base_url`은 Ollama 관례다 — client.py:35-36 주석
+(`http://127.0.0.1:11434/v1/chat/completions`). OpenAI-compatible 엔드포인트라면 임의의
+base_url/model을 쓸 수 있다(ARCHITECTURE §3 LLM :88-95 — 특정 추론 엔진의 독점 기능에
+의존하지 않는다). `llm_model`은 엔드포인트가 서빙하는 모델명으로 설정한다
+(`.env.example:19` 주석 — 예 `llama3.1`); 미설정(`""`)이면 request body의 `model`이 빈
+문자열이 된다. API key는 로컬 추론 서버(Ollama 등)가 빈/placeholder key를 허용하며
+외부 API는 실 key가 필요하고 실 key를 커밋하지 않는다(`.env.example:15-16` 주석).
+
+**안전 고지**: "Do not transmit private source code to external LLM endpoints unless the
+user explicitly enables it."(AGENTS.md:105 원문) — "비공개 코드의 외부 전송은 기본 금지
+입니다"·"외부 LLM 사용 시 전송 대상·범위·설정을 사용자에게 명확히 노출합니다"
+(ARCHITECTURE.md:288-289). 기본 로컬 엔드포인트는 소스 코드를 외부로 내보내지 않는다.
+P5-2의 컨텍스트 규율도 입력 단계에서 소스 코드 전송을 차단한다(excerpt 제외 — §12.1).
+**로깅 규율**: "Never log GitHub tokens or authorization headers."(AGENTS.md:104) — LLM
+계층에서 API key는 private 속성(`self._api_key` — client.py:68)으로 보관되고 로그·예외
+메시지에 절대 노출되지 않으며, 파싱 실패 snippet은 200자 절단 + secret 패턴 마스킹이다
+(P5-1 보고서 §보안 규율 준수 — `test_api_key_never_appears_in_errors_or_logs` /
+`test_parse_error_masks_echoed_api_key`로 고정). `llm_enabled`(기본 False)는 Phase 5에서
+기동 로그(main.py:44-50 — non-secret 설정 로그) 외에는 쓰이지 않는다 — 평가 호출 게이팅
+은 호출자 정책이다(§12.4).
+
+### 12.3 검증 명령
+
+**§4 커맨드 계약 유지**: §검증 명령 계약(8건 — P0-6 exit 0 관측)은 Phase 5에서 변경되지
+않았다 — Phase 4 체크포인트(`f27c83e`) 이후 `frontend/**`·`backend/pyproject.toml`·
+`.github/**` 변경 0(`git log` 관측). 이 문서화 태스크에서 cwd `backend/`로 백엔드 4건
+(#1-#4)을 재실행해 전부 exit 0을 관측했다: `pip install -e ".[dev]"` / `ruff check .`
+(`All checks passed!`) / `ruff format --check .`(`106 files already formatted`) / `pytest`.
+
+**pytest 전체(실측)**: `593 passed, 4 skipped, 1 warning in 21.19s`(P5-6 문서화 태스크
+직접 실행 — 기준선 유지 확인; 1 warning은 기존 Starlette/httpx2 deprecation — P5-1~P5-5
+보고서 전부 동일 비고). Phase 5 증가 추이(보고서 §Verification 실측 인용): 489+4(P4-4) →
+509+4(P5-1 +20) → 531+4(P5-2 +22) → 559+4(P5-3 +28) → 574+4(P5-4 +15) → **593+4**
+(P5-5 +19). Phase 5 신규 테스트 파일 7종 합계 **104건**도 동일 실행에서 직접 관측했다
+(`test_llm_adapter` 20 + `test_context_builder` 22 + `test_output_schema` 20 +
+`test_evidence_validation` 8 + `test_evaluation_execution` 15 + `test_evaluation_persistence`
+10 + `test_evaluation_orchestration` 9 — 7파일 일괄 실행 `104 passed in 4.12s`; 파일별
+collect count도 개별 관측해 합산 일치).
+
+**마이그레이션 round trip**(P5-5 보고서 Verification 표 인용 — 임시 sqlite `DATABASE_URL`
+관행, 실 DB `repository_intelligence.db` 무접촉, 임시 파일 `repolens_p55_migration_check.db`
+는 사용 후 삭제): cwd `backend/`에서 `alembic upgrade head`(revision 5건 전부 실행 →
+`023842aaa24a (head)`) → `alembic downgrade -1`(`ad7dcf45b38f` — evaluations 테이블 드롭)
+→ `alembic upgrade head`(재실행 — round trip 완료) → `alembic check`(`No new upgrade
+operations detected.` — env.py registration 동기화, P4-1 선례). head 체인(직접 관측 —
+`alembic heads` + `down_revision` 대조): `fdd62b51799c`(baseline) → `28f5a548b0c3`
+(repositories) → `2fa00e246106`(analysis) → `ad7dcf45b38f`(evidence) → **`023842aaa24a`**
+(evaluations, head). §11.1의 "head `ad7dcf45b38f` 유지"는 Phase 4 시점 기록이고 Phase 5에서
+`023842aaa24a`로 전진했다(§5 관례).
+
+**모델 미연결 시 정적 분석 정상 동작**(완료 조건 :152): `run_analysis`는 LLM 비의존이다
+(서명 — analysis_orchestration.py:496, llm_client 매개변수 없음; evaluation_orchestration.py:30-34
+설계 근거 4 — "the completion criterion 'static analysis works without an LLM' is already
+satisfied by `run_analysis` (LLM-independent, P3-4)"). 검증 경로: ① 위 pytest 전체 실행이
+그대로 증명이다 — 이 환경에는 로컬 LLM 엔드포인트가 없고(P5-1 보고서 Risks — "no local
+LLM in this environment"), Phase 5 테스트 104건 전부 `httpx.MockTransport` /
+`MagicMock(spec=OpenAIClient)` seam으로 도므로 593+4 통과 = LLM 없어도 정적 분석 +
+영속화가 정상이다. ② 실서버 기동(§2) 후 §10 분석 플로우를 돌려도(클론 전제 §8–§9) LLM
+설정은 관여하지 않는다(`llm_enabled` 기본 False — 기동 로그 외 미사용).
+
+**완료 조건 매핑**(`docs/DEVELOPMENT_PLAN.md` Phase 5 완료 조건 :147-152): :148 "JSON 형식
+오류 처리" = `LLMParseError`(snippet 마스킹) + 스키마 파싱 실패 래핑(P5-1/P5-4 테스트);
+:149 "존재하지 않는 Evidence 참조 차단" = `validate_evidence_references` 존재/격리 검증
+(P5-3 테스트 8건 + execution 래핑); :150 "근거 부족 시 점수 생략 또는 보류" = score
+None=보류(DATA_MODEL :102 — 0점 아님) + `has_deferred_judgement`(P5-3/P5-4/P5-5); :152 =
+위 "모델 미연결" 경로; :147 "로컬 LLM 엔드포인트 연결" + :151 "최소 5개 서로 다른 성격의
+레포 평가"는 로컬 엔드포인트 환경이 필요하다 — 오너 대기(§12.4).
+
+**테스트 전략 요약**(P5-1–P5-5 보고서): Phase 5 신규 테스트 104건(adapter 20 + context 22
++ schema 20 + evidence validation 8 + execution 15 + persistence 10 + orchestration 9);
+최종 전역 스위트는 `593 passed, 4 skipped`(P5-6 문서화 태스크 실측 — P5-5 기준선 574+4
+전부 유지, skip 4건은 기준선과 동일 항목), 커맨드 계약(백엔드 4건) 전부 exit 0이다. 관행: 실
+엔드포인트 0(MockTransport/MagicMock)·저장소 코드 실행 0·네트워크 0·시크릿 0(합성 값
+만)·in-memory 도메인 행 fixture(P5-2/P5-3 관행)·`run_analysis` monkeypatch seam(P5-5 —
+실제 파이프라인 재실행 검증은 P3-4 integration 소유)·로그 규율 caplog 검증(P5-5 테스트
+15 — caplog에 저장소명/마커 미포함).
+
+### 12.4 한계·보류
+
+- **평가 트리거 API/UI 없음(Phase 7 이월)**: 이 Phase는 신규 API 라우터 0건(`main.py:25`
+  — health/repositories/evidence만 등록), `reevaluate_repository`의 호출자가 아직 없다
+  (P5-5 보고서 Risks) — Phase 7 트리거 API/UI 연결이 그 몫이다. 분석 트리거 이월
+  (§7.4 결정 1)이 그대로 계승된다.
+- **`llm_enabled` 게이팅은 호출자 정책**: 이 키는 Phase 5에서 기동 로그(main.py:44-50)
+  외에는 쓰이지 않는다 — 평가 모듈은 게이팅 정책을 발명하지 않는다(evaluation_orchestration.py:30-34
+  설계 근거 4 — `llm_enabled=False`인 Phase 7 트리거는 재평가를 호출하지 않을 뿐이다).
+  완료 조건 :152는 run_analysis의 LLM 비의존으로 이미 충족된다.
+- **"최소 5개 서로 다른 성격의 레포 평가"(:151) — 오너 대기**: 실제 LLM 엔드포인트 +
+  실 저장소가 필요한 acceptance 활동으로 구현 태스크 범위 밖이다(P5-5 보고서 Risks).
+  이 Phase의 테스트는 전부 합성 fixture/MockTransport다.
+- **재평가 검증은 단위 테스트 중심**: `reevaluate_repository` 테스트는 `run_analysis`
+  monkeypatch seam을 쓴다(P5-5 보고서 Risks — 태스크 설계: 실제 파이프라인 재실행은
+  P3-4 integration이 검증). 실제 파이프라인 + LLM 엔드포인트를 함께 도는 end-to-end
+  재평가 검증은 엔드포인트 환경이 필요하다(잔여 작업).
+- **`model_identifier`는 설정 모델명**(P5-5 보고서 Risks): `getattr(llm_client, "model",
+  None)`에서 온다 — OpenAIClient의 설정 모델(client.py:66 — `settings.llm_model`)이지
+  **실제 응답 payload의 모델명이 아니다**(`execute_evaluation`이 `ChatCompletionResponse.model`
+  을 노출하지 않는다). `llm_model` 미설정(기본 `""`)이면 빈 문자열이 기록될 수 있다
+  (NULL 아님) — 계약 문자 그대로의 결과이며 Phase 7 트리거가 설정을 보장하면 발생하지
+  않는다.
+- **스키마 엄격도·평가 항목 어휘 보류(R1/R2)**: `extra="forbid"`는 현행 유지 — 미지정
+  field는 거부 대신 무시된다(P5-3 worker 결정 4; R1 체크포인트 재검토 예약). rule-2
+  (허용된 평가 항목 어휘) / rule-5(인용 Evidence가 주장과 무관하지 않은지에 대한 최소
+  규칙 검증 — ARCHITECTURE §6 :220/:223) 체크는 부재이다 — P5-4 scope flag(보고서 Risks
+  5), 전용 후속 태스크로 예약된다(R2). `criterion`은 자유 문자열이다(String(64) 관대 —
+  P5-5 worker 결정 7).
+- **R3/R4 스키마 편차 — PROJECT_CONTEXT 기록 대기**: `missing_information_json`은
+  DATA_MODEL 미등록 nullable JSON 컬럼이다(R3 — P5-3 검증 산출물을 보존해 Phase 6
+  NEEDS_REVIEW 표시에 쓴다, 정보 손실 금지; 승인된 저장 경로는 항상 리스트를 기록한다),
+  `grade` 컬럼은 MVP에서 항상 NULL이다(R4 — DATA_MODEL 필드 보존). 편차는
+  모델/migration docstring에 기록되어 있고(domain/evaluation/models.py:11-22,
+  `023842aaa24a` upgrade docstring), PROJECT_CONTEXT 기록은 Coordinator 잔여 작업이다
+  (P5-5 보고서 Remaining work — §7.6은 아직 존재하지 않아 이 절은 인용하지 않는다).
+  DATA_MODEL 문서는 무수정(무접촉)이다.
+- **프로덕션 FK 강제 공백 계승**(P3-1/P4-1/P5-5 계승): SQLite `PRAGMA foreign_keys`는
+  기본 off이고 `build_engine`이 설정하지 않는다 — 프로덕션 세션에서 FK 위반이 silently
+  통과할 수 있다(테스트는 엔진별 PRAGMA ON으로 거부를 검증 — evaluation_persistence.py:41-46
+  docstring). §10/§11과 동일한 한계, 후속 인프라 결정 사항이다.
+
 ## 인용 출처
 
 | 출처 | 용도 |
@@ -798,6 +1053,13 @@ symlink 거부).
 | `.orca/state/reports/task_d20d76f349c9-implementer.md` (P4-2, commit `cb21592`) | §11.2 발급 매핑 고정표(5 source_type), coverage 규칙, content/excerpt/cap 규율, 격리 계약, unsafe path 방어, P4-4 인계 검증 규칙 12종 |
 | `.orca/state/reports/task_e106929f34f6-implementer.md` (P4-3, commit `cb21592`) | §11.3 lookup/validate API 계약(run 스코프·404/422·envelope·count semantics), GIT_HISTORY 재검사 옵션 (a), reason 어휘, source_path fail-closed, 보안 규율 |
 | `.orca/state/reports/task_17eb999dd15a-implementer.md` (P4-4, commit `37112c0`) | §11.4 완료 조건 4건 대조표(coverage/run 격리/거부/integration flow/locator), GIT_HISTORY locator 조정(`commit_sha` 관례), 테스트 전략 요약(신규 80건·전역 489+4) |
+| `.orca/state/reports/task_f1ee454f2f15-implementer.md` (P5-1, commit `2f2b6c7`) | §12.1 Adapter 구조(요청 body·예외 매핑·snippet 마스킹·retry 없음), §12.2 설정 키 5종 무수정 보존 ruling(worker 결정 1)·로깅 규율, §12.3 테스트 20건 |
+| `.orca/state/reports/task_f281c9fce879-implementer.md` (P5-2, commit `b90f74e`) | §12.1 Context 5블록·Option A 제외 5건(worker 결정 1-5)·caps 50·10·excerpt 제외(소스 코드 없음), Prompt Version "eval-v1"·데이터 격리, availability 규율(None vs 확실한 부정) |
+| `.orca/state/reports/task_5625352afbe7-implementer.md` (P5-3, commit `930b244`) | §12.1 출력 스키마(score None=보류·confidence 3종·evidence_ids ≥1)·Evidence-ID 3중 검증·str↔UUID normalization(worker 결정 2), §12.4 R1 extra="forbid" 보류(decision 4) |
+| `.orca/state/reports/task_b7580383b538-implementer.md` (P5-4, commit `e875439`) | §12.1 execute_evaluation 6단계·EvaluationExecutionError 래핑 3종·prompt_version 성공 시만 기록(worker 결정 8)·보류 헬퍼 3종, §12.4 R2(rule-2/5) scope flag(Risks 5) |
+| `.orca/state/reports/task_ccaf31f7cf70-implementer.md` (P5-5, commit `0f39285`) | §12.1 Evaluation 모델(R3/R4 편차)·영속화 관행·reevaluate_repository append-only 조립·실패 규약, §12.3 마이그레이션 round trip 관행(Verification 표), §12.4 한계(model_identifier·monkeypatch seam·5-repo 조건·FK 공백) |
+| `backend/app/core/config.py` :34-39 | §12.2 LLM 설정 키 5종 기본값 실측(llm_base_url/llm_api_key/llm_model/llm_timeout_seconds/llm_enabled) — Phase 0-3(`72c9c07`)부터 존재, P5-1 무수정 보존 |
+| `docs/DEVELOPMENT_PLAN.md` Phase 5(:129-152) | §12 목표(:132)·작업 10건(:134-144)·완료 조건 6건(:147-152) — §12.3 완료 조건 매핑 |
 | `.github/workflows/ci.yml` | workflow 원문(job/step 이름, 버전, cache) |
 | `.env.example`, `frontend/.env.example`, `frontend/package.json` | 키 구조, scripts(`dev`/`build`/`lint`/`test`) |
 | `AGENTS.md` | 안전 규칙(토큰 비노출) |
