@@ -3,9 +3,9 @@
 > Compact recovery snapshot of project-wide facts. Orca runtime records remain
 > authoritative for live Run/Task/Dispatch status. Update after meaningful transitions.
 
-- **Project:** RepoLens — Phase 6 킥오프 (Recommendation & Decision)
-- **Objective:** Phase 5 완료·검증 — 다음: Phase 6 추천 분류 정책·결정 이력 (DEVELOPMENT_PLAN Phase 6)
-- **Current milestone:** M5 완료 — Phase 0-5 전부 완료·검증(QA APPROVED, 2026-12-27). M6(Phase 6) 킥오프 준비
+- **Project:** RepoLens — Phase 6 완료·검증, Phase 7 킥오프 (Frontend Product UI)
+- **Objective:** Phase 6 완료·검증 — 다음: Phase 7 제품 UI (DEVELOPMENT_PLAN Phase 7 :174-)
+- **Current milestone:** M6 완료 — Phase 0-6 전부 완료·검증(QA APPROVED, 2026-12-27). M7(Phase 7) 킥오프 준비
 - **Overall status:** IN_PROGRESS
 - **Last updated:** 2026-12-27
 
@@ -14,33 +14,28 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- **P6-1 settlement 완료** (f759805) — Recommendation/UserDecision 도메인 모델 + 마이그레이션 f24cf6cbae63: Coordinator 독립 검증 pytest 601+4 정확 일치, ruff 클린, round trip(upgrade→downgrade -1→upgrade→check) 전 exit 0 재검증, 오염 0건(6파일+대조), 코드 리뷰 관례 준수 확인, worker decision 5건 수락(validator `-> str` 시그니처 — spec 준수, 상위 호환, docstring 기록)
-- **P6-2 settlement 완료** (54c713f) — 평가 프로필(PRD FR-05 평가 영역 :103-112 10개 canonical — spec 인용 :104-114는 1 오프셋, 워커가 실제 행번호로 교정; label 철자 10/10 대조 검증) + 컨텍스트 criteria 섹션(§6 :207 계약 완성) + PROMPT_VERSION eval-v1→v2(§7 bump 규율, v1 기록 보존) + rule-2 strict 검증(CriterionValidationError ⊂ EvidenceValidationError — execution.py 무수정, §6 규칙 순서 미러, strip 후 정확 일치): pytest 611+4 독립 재실행 일치, ruff 클린, 오염 0건(12파일+대조), worker decision 10건 수락, 중간 실패 1건(거부 리터럴이 유효 id와 동일 — pytest 적발·투명 기록)
-- **P6-4 settlement 완료** (baae728) — recommendation_persistence(save 중복 선행 조회 ValueError + :169 evidence 방어 + 재검증 + 1 commit/get_recommendation) + recommendation_orchestration(generate_recommendation — 정직 skip None `no_evaluations` 로그/멱등 기존 반환/rollback 후 원 예외 전파): pytest 645+4 독립 재실행 일치, 추적 파일 변경 0(git status 검증 — P5-5/정책/도메인/마이그레이션 무수정), 오염 0건(5파일+대조), ruling anchor 소스 검증, worker decision 5건 수락(멱등 로그 미기록 — §7.7 노트, caplog 선례 발견 등)
-- **P6-5 settlement 완료** (c8ad6fb) — 사용자 결정 서비스(작업 4,5 완료 조건 :171 충족): decision_persistence(record_decision 어휘 검증 + append-only + 1 commit/R-D6 로그, get_current_decision `(created_at,id)` 역순 :137, list_decision_history 오름차순 FR-09 대응): pytest 656+4 독립 재실행 일치, 추적 변경 0, AI 측 `user_decisions` grep 참조 0건(R-D5 구조적 분리 — recommendation/policy/P5-5 무수정), 오염 0건(3파일+대조), worker decision 3건 수락(FK 사전 조회 미실시 — 위임 판단, 인프라 결정 부의 §7.7 후보 / reason nullable 정합 — Phase 7 UI 사유 prompt / tie 테스트 직접 삽입 P5-5 선례)
-- **P6-6 settlement 완료** (b082027) — 개선 명세서 Markdown 생성(작업 7 + 성공 기준 :198 item 9): generate_improvement_spec_markdown 순수 함수(파일 쓰기/DB/LLM 없음 — R-M1), IMPROVE 전용 guard(5종 ValueError, :170 철학), target score<60(`_IMPROVE_TARGET_BELOW` 로컬 상수 — 정책 밴드 출처 docstring 기록) + 보류 → 정보 격리, FR-11 6절 한국어 순서(:228-:311 앵커 검증), reasoning 미인용, 결정론: pytest 673+4 독립 재실행 일치, `__init__` diff export-only +4줄 검증, 오염 0건(4파일+대조), worker decision 5건 수락(R-M4 분기 스펙 그대로, weak-row 전용 evidence scope 문자 그대로, label 표시·빈 블록 생략 창작 없음)
-- **P6-7 settlement 완료** (b23fa7e) — 문서화(3파일 +333/-13): §13 pure insertion(H2 :1034 + H3 9절 — 인용 23/23 재검증 PASS), §12 외과적 정정 3건(prompts 행번호 :35/:70 실측 치환/eval-v2+이력 비고/R1-R2 bullet — rule-2 fulfilled·criterion 어휘·rule-5 보류 지속), 인용 행 6건(34→40), schemas.py 예시 유효 id, `__init__` docstring: pytest 673+4 불변 독립 재실행 일치, ruff 클린(123파일), H2 13→14·H3 8→17·eval-v1 의도 2곳만, 오염 0건(4파일+대조), worker decision 12건 수락. **§7.7 큐 추가**: generous-schema 인용 체인 드리프트 실증(코드 3곳 "7.4 decision 6 (generous schema)" 인용 — 실측 decision 6은 "Execution model", CHECK/generous 텍스트 PROJECT_CONTEXT 0건 → §7.4 엔트리 수정 후보), 부록 C stale 10건 보존(차기 문서 패스)
-- **P6-8 QA 디스패치 완료** (ctx_f4533220d8ba, task_aa49304204e7): QA 게이트(읽기 전용 — P5-7/P4-6 미러): 커맨드 계약 8종(673+4/76/76 기대, skip 4건 사유 -rs 실측) + 안전 감사 7종 + Evidence/추천 규율 감사(보류 4층·3중 검증·append-only·분리 :171·명세서 순수성) + 완료 조건 :154-173 전수 판정(오너 대기 정직 기록) + §13 스팟체크 10건+ + 오염 스캔(양성 대조) + 크로스-phase 일관성 → verdict APPROVED/REJECTED
+- **P6-8 QA settlement 완료** (e8fc1d2) — **verdict APPROVED, blocking 0**: 커맨드 계약 8/8 exit 0(673+4 정확/-rs skip 사유 실측, 76/76+build), 안전 위반 0(canary 라이브 probe, subprocess 지점 2곳 P3-6 분류 불변), 규율 위반 0(보류 4층·append-only 3종·분리 양방향·생성기 순수성), 완료 조건 작업 7/7+완료조건 4/4 충족(문서 권위 — NC-3 스펙 근사치 교정), 오너 대기 3건 정직 기록, §13 스팟 18/18, 오염 38파일 0+보고서 자체 스캔 17 적발→0, 크로스-phase 0(alembic 단선 f24cf6cbae63, RUNNING 계약, frontend diff 0줄, 16커밋 37파일 +5,354/-73). Coordinator 독립 검증: pytest 673+4 + frontend 76/76 재실행 일치, 보고서 오염 0. NC 6건 수락 → §7.7/오너 큐
+- **Phase 6 체크포인트 진행 중** — PROJECT_CONTEXT §7.7 결정 13건 기록 + §1 갱신(Phase 0-6 complete) 완료 → push 예정 → CI 관측 → 오너 보고서
 - DATA_MODEL gap 플래그(오너 검토, 비차단): Evidence에 fact_key 컬럼 없음 → category 수준 조인(§7.5 결정 3) — fact_key 수준 정밀도는 스키마 추가 필요, Phase 4 체크포인트에서 오너 검토 요청함
 
 ## Blockers / decisions
 - 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 (1) Phase 1 실계정 sync (2) Phase 2 실계정 clone+update 멱등 (3) "실제 보유 레포 생태계 확인"에 따른 Phase 3 언어 지원 범위 확정 (§7.4 결정 2 baseline: Python+JS/TS 우선, 타 생태계는 매니페스트 존재 탐지만 → 의존성 UNKNOWN)
 - §7.4 결정 10건 기록(64a9d3b): API 엔드포인트 없음(Phase 7 이월), availability 규율(ABSENT=확실한 부재 / UNKNOWN=수집 실패·한도·미지원 / 실패를 부재로 취급 금지), 한도 상수(1MiB/10,000파일/제외 디렉토리/symlink 미추적), git 이력은 P2-1 runner 읽기 전용, 동기 실행+§8 status 부분집합, category 9종
 - 제품 오너 전달 대기 항목: §7.3 DATA_MODEL gap(clone-job/error 엔티티), Phase 3 언어 범위 재확신 시점
-- Phase 5 이월(전부 §7.6 기록 완료): (1) `model_identifier` 빈 문자열 경계 — Phase 7 트리거 설정 검증으로 수렴(결정 11) (2) R2 rule-2/rule-5 검증 — 전용 후속 태스크 예약(결정 6, Phase 6 중 착수 판단) (3) 완료 조건 :147/:151 — 로컬 LLM 엔드포인트+실 저장소 필요, 오너 대기(결정 13, GITHUB_TOKEN과 동일 등급) (4) R3 `missing_information_json` 편차 — 오너 검토 요청(결정 9, DATA_MODEL 미등록 컬럼)
+- Phase 5 이월(전부 §7.6 기록 완료): (1) `model_identifier` 빈 문자열 경계 — Phase 7 트리거 설정 검증으로 수렴(결정 11) (2) R2 rule-2/rule-5 검증 — **rule-2는 P6-2에서 fulfilled**(§7.7 결정 3), rule-5는 2차 이연(affinity 매핑 결정 선행 — 오너 검토 필수) (3) 완료 조건 :147/:151 — 로컬 LLM 엔드포인트+실 저장소 필요, 오너 대기(결정 13, GITHUB_TOKEN과 동일 등급) (4) R3 `missing_information_json` 편차 — 오너 검토 요청(결정 9, DATA_MODEL 미등록 컬럼)
 - P3-1 settlement에서 계승할 계약 노트: (1) P3-4는 동기 흐름에서 run을 `status="RUNNING"`으로 생성해야 함(finish는 RUNNING 소스만 허용) (2) commit_sha 형식(40 hex) 검증은 P3-3 git 이력 수집기 책임 (3) 프로덕션 FK PRAGMA 공백(SQLite 기본 off, build_engine 무접촉) — Phase 4 후보 이월, 테스트는 엔진별 PRAGMA ON
 - P3-1 편차 2건 수락: alembic/env.py registration import 1줄(P1-1 선례, alembic check 정합 증명) / utc_now_naive cross-domain import(단일 시계 정의 보존) — worker 결정 11건 전부 수락, commit_sha nullable ruling 반영(결정 11, f4e8a9d)
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- Phase 5 체크포인트 **완료** — push(f27c83e..9bd16aa) + CI run 52104222085 green 관측·기록(8b0350b)
-- **P6-8 QA 워커 대기 중** — worker_done 시 verdict 확인(APPROVED면 settlement → **Phase 6 체크포인트**: §7.7 기록[큐: R-P3 상수 오너 검토, FR-07 출처 품질 범위 밖, rule-5 2차 이연(오너 보고서 필수 노출), eval-v2 bump, P6-1 validator `-> str` 선례, P6-2 서브클래스/strip 계층, P6-4 멱등 로그 미기록, P6-5 FK 사전 조회 인프라 결정 + "유효한 결정" 해석, P6-6 boilerplate 금지 사항 전문, P6-7 인용 체인 드리프트 + 부록 C stale 10건 + §7.4 엔트리 수정 후보] + §1 갱신 + push(18커밋 실측) + CI 관측 + 오너 보고서[rule-5 2차 이연/R-P3/FR-07/":147/:151 로컬 LLM/GITHUB_TOKEN/DATA_MODEL fact_key/GITHUB_METADATA ruling/R3 편차"]) → Phase 7 착수 준비. REJECTED면 blocking 수정 태스크 디스패치
-- Phase 6 Wave: P6-1(완료 f759805) → P6-2(완료 54c713f) → P6-3(추천 정책 FR-06/07 — 작업 :160-162) → P6-4(추천 저장/오케스트레이션 — 완료 조건 :169 rationale/근거 필수) → P6-5(결정 서비스 — :171 AI 추천이 사용자 결정 미덮어쓰기) → P6-6(개선 명세서 MD FR-11) → P6-7(문서 §13 + DEVELOPMENT.md §12 eval-v1/free-form 서술 갱신 + schemas.py description 예시 1줄) → P6-8(QA). model_identifier ""는 Phase 7 유지. 잔여 계승: httpx2 재평가, 프로덕션 FK PRAGMA, _utf8_executor 정리, read_failed 가시성, other_extensions 미영속화, script.py.mako, jsdom/testing-library
-- 오너 보고서 체크포인트 전달 항목: (1) 완료 조건 :147/:151 — 로컬 LLM 엔드포인트 필요(GITHUB_TOKEN과 동일 등급 오너 대기) (2) §7.3 DATA_MODEL gap(clone-job/error) + fact_key 수준 조인 정밀도 (3) GITHUB_METADATA category ruling (4) R3 missing_information_json 편차 + R2 rule-2/5 보류 검토 요청
+- **Phase 6 체크포인트 진행** — §7.7 결정 13건 + §1 갱신 커밋 후 push(20커밋 실측) → CI 관측(green 확인 후 기록 커밋) → 오너 보고서 전달 → **Phase 7 킥오프**(Frontend Product UI :174- — Dashboard/화면 구조, Phase 6 서비스 계층 UI 연결: 추천 표시·결정 기록(사유 prompt FR-10)·Decision History(FR-09)·명세서 복사(Flow D)·재평가 트리거(R-S4.7/model_identifier "" 검증 R5))
+- Phase 6 Wave **전부 완료**: P6-1(f759805) → P6-2(54c713f) → P6-3(1994f7e) → P6-4(baae728) → P6-5(c8ad6fb) → P6-6(b082027) → P6-7(b23fa7e) → P6-8 QA APPROVED(e8fc1d2). 기준선 593+4→673+4(+80), frontend 76/76 불변
+- 오너 보고서 체크포인트 전달 항목(Phase 6 누적): (1) rule-5 2차 이연 + criterion↔fact affinity 매핑 결정 필요(§7.7 결정 3 — 필수 노출) (2) R-P3/R-P4 ruling 상수 검토(§7.7 결정 4) (3) 인용 체인 드리프트 — "7.4 decision 6 (generous schema)" 대응 엔트리 추가/재번호화 재량(§7.7 결정 12) (4) 완료 조건 :147/:151 로컬 LLM 엔드포인트 + GITHUB_TOKEN 실계정(동일 등급 오너 대기) (5) §7.3 DATA_MODEL gap + fact_key 수준 조인 정밀도 (6) GITHUB_METADATA category ruling (7) R3 missing_information_json 편차 (8) NC-4 FK PRAGMA/NC-6 criterion 정규화/NC-1 문서 패스 후보
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: **P6-8 QA settlement** (e8fc1d2) — QA 게이트 **APPROVED, blocking 0**: 커맨드 계약 8/8(673+4/-rs 실측, 76/76+build), 안전 0, 규율 0, 완료 조건 7/7+4/4(문서 권위 NC-3), 오너 대기 3건 정직, §13 스팟 18/18, 오염 38파일 0+자기 스캔 17→0, 크로스-phase 0(단선 alembic/RUNNING/frontend 0줄/16커밋 +5,354/-73). NC 6건 수락(FK PRAGMA NC-4/rule-5 NC-5/criterion 정규화 NC-6/문서 drift NC-1/인용 체인 NC-2/스펙 근사 NC-3). Coordinator 독립 재실행 일치 + 보고서 오염 0
 - 2026-12-27: **P6-7 settlement** (b23fa7e) — 문서화(3파일 +333/-13): §13 신규(H2+9 H3 pure insertion, 인용 23/23 재검증) + §12 정정 3건 + 인용 행 6건 + schemas 예시 + __init__ docstring. Coordinator 독립 검증: pytest 673+4 불변 일치, 앵커(prompts.py:35/:70, policy.py:95) 전부 일치, H2 14/H3 17/eval-v1 2곳, 오염 0. worker decision 12건 수락(formatter 줄바꿈 계약 필수, stale 보존 P5-6 관행, 인용 체인 사실 단정 회피 옳은 판단, 스캔 메서드 투명 기록)
 - 2026-12-27: **P6-6 settlement** (b082027) — 개선 명세서 생성기(3파일 +645, 테스트 12함수/17item parametrize): FR-11 6절 한국어 + IMPROVE guard + target<60/보류 격리 + boilerplate 금지 사항 4행 + 생성 경고(Flow D 경계). Coordinator 독립 검증: pytest 673+4 재실행 일치, 앵커 6절 순서·상수·쓰기지점 0 grep, 오염 0. 리스크 노트: cp949 콘솔 인코딩(em dash/가운뎃점) — 모듈 str 정상 반환, Phase 7 UI 표시 계층이 경계
 - 2026-12-27: **P6-5 settlement** (c8ad6fb) — 사용자 결정 서비스(2파일 +706, 테스트 11건): append-only 이력 + 현재 결정 `(created_at,id)` 역순 + repository 스코프 + 분리 보장 테스트 2건(양방향 불변 — :171). Coordinator 독립 검증: pytest 656+4 재실행 일치, AI 측 decision 쓰기 경로 grep 0건(R-D5 구조적), 오염 0(3파일). §7.7 후보: FK 사전 조회 인프라 결정(decision 1), "유효한 결정" 해석(상태 컬럼 없음 — 무효화 메커니즘 필요 시 스키마 결정)
