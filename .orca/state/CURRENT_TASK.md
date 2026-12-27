@@ -1,13 +1,13 @@
 # Current Task
 
-- **Task ID (runtime hint, machine-local):** P3-6 (Orca runtime 참조 — `.orca/local/run.md`)
-- **Dispatch ID (runtime hint, machine-local):** Wave 5 QA 게이트
-- **Title:** Phase 3-6 QA 게이트 — Phase 3 전체 독립 검증 (전 스택)
-- **Role:** QA ×1 (코드 무수정 — 검증+보고서만, P2-5 선례)
-- **Status:** IN_PROGRESS — Run 바인딩은 `.orca/local/run.md` 참조
-- **Acceptance criteria:** `.orca/tmp/spec-p3-qa.md` — 커맨드 계약 8종 재실행(기대 409+4sk/76) + 안전 규칙 감사 + Evidence 규율 감사 + 크로스-phase 일관성 + 문서 대조 + 완료 조건 :101-106 판정 → verdict APPROVED/CHANGES_REQUESTED
-- **Relevant context:** Wave 4 완료(P3-5 ef8b74e). Phase 3 커밋 범위: b916bb1/300fcb1/070a58a/c69c677/3ad28b7/ef8b74e + state 커밋. QA 후 Phase 3 체크포인트(오너 보고서+push+CI 관측)
-- **Report:** `.orca/state/reports/` — QA 보고서 1건
+- **Task ID (runtime hint, machine-local):** — (활성 디스패치 없음 — Phase 3 체크포인트 진행 중)
+- **Dispatch ID (runtime hint, machine-local):** —
+- **Title:** Phase 3 체크포인트 (Coordinator: push → CI 관측 → §1 갱신 → 오너 보고서 → Phase 4 착수)
+- **Role:** Coordinator (오케스트레이션 전용 — 워커 디스패치 없음)
+- **Status:** IN_PROGRESS — Run 바인딩은 `.orca/local/run.md` 참조 (run_b16acf94f0e3는 Phase 3 완료 — Phase 4에서 새 Run 생성 예정)
+- **Acceptance criteria:** Phase 3 QA APPROVED(936b139) 후속 — push + CI green 관측 + PROJECT_CONTEXT §1 갱신 + 오너 보고서
+- **Relevant context:** Phase 3 커밋 범위 b916bb1..936b139 + state 커밋. Phase 4(Evidence Engine)는 DEVELOPMENT_PLAN :108-127 — 체크포인트 완료 후 새 Run으로 착수
+- **Report:** `.orca/state/reports/task_5fbed737f25d-qa.md` (QA APPROVED 보고서 커밋됨)
 
 The Coordinator updates this file when a task becomes active and clears it when the task
 is complete. Runtime IDs here are convenience hints for the machine that ran the Run; they

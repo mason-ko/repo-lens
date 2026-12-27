@@ -14,8 +14,8 @@
 > runtime IDs to shared state files.
 
 ## Active work
-- Phase 3 Wave 5: P3-6 QA 게이트(`spec-p3-qa.md` — 전 스택 커맨드 계약 재실행 + 안전 규칙/Evidence 규율/크로스-phase 일관성/문서 대조/완료 조건 :101-106 판정, 코드 무수정) 디스패치 — Wave 4 settlement 완료(P3-5 ef8b74e: §10 pure insertion 154행 + 대조표 17→22행, 수치 대조 0건 조작)
-- 다음: P3-6 QA verdict → Phase 3 체크포인트(오너 보고서 + push + CI 관측)
+- **Phase 3 완료 — QA APPROVED (blocking 0, non-blocking 4 adjudicated)**: 커밋 b916bb1/300fcb1/070a58a/c69c677/3ad28b7/ef8b74e/936b139 + state 커밋 7건 — 체크포인트 진행 중(push → CI 관측 → §1 갱신)
+- QA non-blocking 4건 처리: ① subprocess 2지점(git_history.py:158 `_utf8_executor`) = P2-5 발견 6 동일 분류 수락, 우회 제거는 장래 정리 후보(방어 심층 유지) ② 보고서 수학 기호(−/↔/≤/⊆) = CJK 기준 위반 아님(상태 산출물 내용) ③ pip 전역→venv 교정 = 투명성 기록, 판정 무영향 ④ 계승 한도 9건 = 기존 문서화 확인(신규 발견 아님)
 
 ## Blockers / decisions
 - 하드 블로커 없음 — **사용자 대기(비차단)**: `.env` `GITHUB_TOKEN` 설정 시 (1) Phase 1 실계정 sync (2) Phase 2 실계정 clone+update 멱등 (3) "실제 보유 레포 생태계 확인"에 따른 Phase 3 언어 지원 범위 확정 (§7.4 결정 2 baseline: Python+JS/TS 우선, 타 생태계는 매니페스트 존재 탐지만 → 의존성 UNKNOWN)
@@ -26,11 +26,12 @@
 - 이월 유지: httpx2, script.py.mako, 동시성 잠금, jsdom/testing-library, 기동 로그 port 필드, stderr whitelist 오탐 가능
 
 ## Next action
-- P3-5 settlement(§10 pure insertion + 수치 대조 검증) → P3-6 QA 스펙·디스패치 → Phase 3 체크포인트(보고서+push+CI 관측)
+- Phase 3 체크포인트: push(16 커밋, 2fcc97d 이후) → CI 관측(기대: backend pytest 409 passed **0 skipped** — symlink 테스트 ubuntu 실실행, frontend 76/76+build) → §1 "Phase 3 complete and verified (QA APPROVED + CI green)" 갱신 + state 커밋 + push → 오너 보고서(완료 요약 + GITHUB_TOKEN 대기 항목 + 계승 한도) → Phase 4(Evidence Engine) 착수
 - P3-4 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — status 매핑 해석(truncated=한도 트리거)은 스펙 판정 기준("수집 오류/한도/실패 유무") 내 해석이고, local_path 경로 소 해석은 구현 세부(보고서+모듈 docstring 기록). local_path vs full_name divergence는 STATE 계승 노트로 유지(Phase 7 API 연결 시 재검토)
 - P3-3 PROJECT_CONTEXT 기록 요청 판단: **기록 불요** — source_type 매핑/존재-only 생태계 어휘는 모듈 상수+테스트로 고정된 구현 어휘이고 §7.4 결정 2가 baseline/존재-only 분할을 이미 규정
 
 ## Recent completed work
+- 2026-12-27: P3-6 QA settlement (936b139) — **verdict APPROVED, blocking 0**: 전 스택 커맨드 계약 8종 exit 0(409+4/76/76 기대값 정확 일치, skip=1314 관례 -rs 실측), 안전 감사(shell=True 실사용 0·토큰 로깅 0·읽기 전용 git 명령 5종·네트워크 0·GitHub 쓰기 0·시크릿 0), Evidence 규율 위반 0(실패→ABSENT 0·status 매핑·first-wins·40-hex 방어 재검사), 크로스-phase 일관성 0 위반(RUNNING 계약·ScanResult shape·alembic 체인·runner append-only +80/−0), 문서 수치 조작 0·오염 0, 완료 조건 :102-106 전부 충족. Coordinator 독립 spot 재실행 409+4 일치. non-blocking 4건 adjudicated(상단 Active work 참조)
 - 2026-12-27: P3-5 settlement (ef8b74e) — DEVELOPMENT.md §10 "정적 분석 엔진 (Phase 3)" pure insertion(+154/-0, 삭제 0행) + 인용 대조표 17→22행(P3 5행: task ID+커밋 해시), H2 10→11, 수치 전수 대조(상수 6건 코드 행번호 포함 — Coordinator 스팟체크 scanner.py:43/git_history.py:87/manifests.py:62 일치), 오염 0건(문서+보고서), README 무수정(진입점 부재 판단 수락), worker 결정 7건 수락. 행 번호 인용 관례 수락(기존 §9 동일 한계)
 - 2026-12-27: P3-4 settlement (3ad28b7) — 오케스트레이션 서비스+5 fixture 검증 3파일(신규 23 tests, 전역 409 passed+4 skipped 독립 재실행 일치), 오염 0건(소스 3파일 스캔 클린 — 보고서 내 CJK 3건+한영 혼입 2건은 settlement 중 수정 후 커밋), worker 결정 10건 수락. Windows write_text LF→CRLF 변환이 바이트 ground truth를 흐리는 함정 실측 발견·수정(정확 바이트 기록). 계승: local_path divergence/read_failed 가시성/other_extensions 미영속화/FK PRAGMA 공백
 - 2026-12-27: P3-3.1 settlement (c69c677) — runner UTF-8 픽스(+9줄: encoding="utf-8"+errors="replace"), 수정 전 실패 실측(KeyError/빈 문자열 단정) + 기제 규명(cp949 reader-thread UnicodeDecodeError → 빈 stdout) + git for Windows `commit -F` 바이트 재인코딩 실측(E9→C3 A9) → plumbing 픽스처, 전역 386 passed+4 skipped 독립 재실행 일치, 오염 0건. P2-3 클론 경로 등 run_git 소비자는 자동 수혜
